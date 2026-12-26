@@ -1,0 +1,33 @@
+# CANDIDATUS on this machine: http://127.0.0.1:8020/candidatus/
+# The database is the shared Postgres container (~/docker/shared), prepared once by
+# scripts/init-db.zsh. Host networking follows the homelab rule: everything on loopback.
+name: candidatus
+
+services:
+  app:
+    build: .
+    image: candidatus:local
+    container_name: candidatus
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      CANDIDATUS_DATABASE_URL: postgresql+psycopg://candidatus@127.0.0.1:5432/candidatus
+      CANDIDATUS_DATABASE_PASSWORD_FILE: /run/secrets/db_password
+      # Only cloud AI needs these; put them in .env (git-ignored). See "AI providers" in README.md.
+      CANDIDATUS_VAULT_URL: ${CANDIDATUS_VAULT_URL:-}
+      CANDIDATUS_VAULT_TOKEN: ${CANDIDATUS_VAULT_TOKEN:-}
+    secrets: [db_password]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8020/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+secrets:
+  db_password:
+    file: ./secrets/db_password

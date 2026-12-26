@@ -1,0 +1,37 @@
+# The Docker Compose stack, and any other container host (Modal uses this too).
+# Everything that differs between hosts is an environment variable; see .env.example.
+environment: docker
+server:
+  host: 127.0.0.1
+  port: 8020
+  base_path: /candidatus
+  static_dir: /app/static
+database:
+  url: ${CANDIDATUS_DATABASE_URL}
+  password_file: ${CANDIDATUS_DATABASE_PASSWORD_FILE:-}
+  pool_size: ${CANDIDATUS_DATABASE_POOL_SIZE:-5}
+  # Set to false behind a transaction pooler such as Supabase's (port 6543).
+  prepared_statements: ${CANDIDATUS_DATABASE_PREPARED_STATEMENTS:-true}
+auth:
+  cookie_name: candidatus_session
+  # Set to true wherever the app is served over HTTPS.
+  cookie_secure: ${CANDIDATUS_COOKIE_SECURE:-false}
+  idle_hours: 12
+  max_days: 7
+  link_hours: 48
+  max_failed_logins: 8
+  failed_login_minutes: 15
+  min_password_length: 12
+search:
+  language: english
+  page_size: 25
+  max_page_size: 100
+export:
+  max_rows: 50000
+resumes:
+  worker: true
+  max_megabytes: 15
+  max_pages: 30
+  max_attempts: 3             # stop retrying a file that keeps crashing the reader
+logging:
+  level: INFO

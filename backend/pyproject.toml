@@ -1,0 +1,82 @@
+[project]
+name = "candidatus"
+version = "0.1.0"
+description = "Private candidate database for executive recruiters"
+requires-python = ">=3.11"
+dependencies = [
+    "alembic>=1.14",
+    "argon2-cffi>=23.1",
+    "defusedxml>=0.7",
+    "edgevault",
+    "fastapi>=0.115",
+    "httpx>=0.27",
+    "litellm>=1.115",
+    "openpyxl>=3.1",
+    "pillow>=11",
+    "psycopg[binary]>=3.2",
+    "pydantic>=2.9",
+    "pypdfium2>=5",
+    "python-multipart>=0.0.20",
+    "pyyaml>=6.0",
+    "sqlalchemy>=2.0.36",
+    "tesserocr>=2.8",
+    "uvicorn>=0.32",
+]
+
+[project.scripts]
+candidatus = "candidatus.cli:main"
+
+[dependency-groups]
+dev = [
+    "fpdf2>=2.8",
+    "httpx>=0.27",
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "pytest-xdist>=3.6",
+    "ruff>=0.8",
+    "types-defusedxml>=0.7.0.20261226",
+    "types-openpyxl",
+    "types-pyyaml",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/candidatus"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["A", "ANN", "ARG", "B", "C4", "D", "DTZ", "E", "F", "I", "N", "PL", "PT", "RET", "RUF", "S", "SIM", "UP", "W"]
+ignore = ["PLR0913"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ANN", "ARG001", "D", "E402", "E731", "E501", "PLR2004", "S"]
+"src/candidatus/migrations/versions/*" = ["D", "E501"]
+
+[tool.mypy]
+strict = true
+packages = ["candidatus"]
+mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = ["pypdfium2.*", "tesserocr.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+addopts = "-n 6"
+
+[tool.uv.sources]
+edgevault = { url = "https://github.com/claritypath-us/edgevault/archive/refs/tags/v0.3.0.zip" }

@@ -1,0 +1,16 @@
+# Testing
+
+```zsh
+cd backend  && uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
+cd frontend && npm run check && npm test && npm run e2e
+```
+
+- Back-end tests use the real PostgreSQL database `candidatus_test`; each parallel worker has its own
+  schema.
+- Resume tests use invented resumes (`tests/samples.py`) and a stand-in for the AI model.
+- The browser tests build the pages, start the app on port 8022 with an empty schema, and follow a
+  recruiter from the first sign-in to erasing a candidate, and from a resume to a saved profile. Screenshots go to
+  `frontend/test-results/screens`.
+
+Search speed, measured on 2026-12-26 with 50,000 generated candidates, 150,000 jobs and 100,000
+contacts on this machine: 17 to 396 ms per search (target: 2 seconds).

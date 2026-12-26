@@ -1,0 +1,30 @@
+# CANDIDATUS
+
+Private candidate database for executive recruiters. Svelte 5 + FastAPI + PostgreSQL/pgvector.
+Spec: kept outside this repository. Where this repo differs from it: `docs/PRD.md`.
+Progress: `STATUS.md`; update it with every milestone.
+
+## Exceptions to the defaults
+
+- Svelte, not React (matches TAXFLOW and DOWHEN).
+- Docker, not GitHub Pages: it needs a server and a database. `base` is still `/candidatus/`.
+
+## Rules for changes
+
+- Environment variables start with `CANDIDATUS_`. The shell exports a `DATABASE_URL` that belongs
+  to another project; never read it.
+- Candidate data never leaves the server without a person asking: no third-party scripts, fonts or
+  analytics, and no API responses in the service worker cache.
+- Every change to a candidate goes through `services/`, which must record it (`audit.record`) and
+  call `reindex`. Never put note text in the audit log.
+- Adding a candidate starts with a resume; typing by hand is the fallback. AI output is a draft: only
+  `documents.approve` may save it, after a person has checked it. Never log resume text or file names.
+- Header on every screen: app logo (`brand/`) top left, ClarityPath logo top right, linking to
+  claritypath.us.
+- Restricted notes must stay hidden from roles without `restricted_notes` in every path: lists,
+  history, search, dashboard, export, and later AI prompts.
+- Check permissions in services or endpoints with `actor.require`, never only in the page.
+- After changing `schemas.py` or endpoints, run `npm run types` in `frontend/`.
+- After changing `models.py`, add a migration; `alembic check` must find no differences.
+- No button without a working action. No example data in app code.
+- Tests use `candidatus_test` only. Lint, types, unit and browser tests must pass (`docs/TESTING.md`).

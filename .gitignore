@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+secrets/
+backups/
+.env
+test-results/
+playwright-report/
+*:Zone.Identifier

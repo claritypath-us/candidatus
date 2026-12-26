@@ -1,0 +1,31 @@
+# Architecture
+
+One FastAPI app serves the API and the built Svelte pages. PostgreSQL holds everything. The app
+keeps no state of its own, so it can restart or move. Run one copy: on starting, it puts resumes
+that were being read back in line.
+
+```
+browser ── /candidatus/          pages (frontend/dist)
+        └─ /candidatus/api/v1/   routers → services → PostgreSQL
+```
+
+| Path | What it holds |
+|---|---|
+| `config/*.yml` | One file per environment, chosen by `CANDIDATUS_ENV`. `taxonomy.yml` is the starting lists. |
+| `backend/src/candidatus/routers` | Endpoints: validate, check the session, call a service |
+| `backend/src/candidatus/services` | Rules and queries; no HTTP |
+| `backend/src/candidatus/schemas.py` | API contracts; the front end's types are generated from them |
+| `frontend/src/lib/views`, `parts` | Screens and shared pieces |
+
+## Decisions
+
+- **One transaction per request.** It is saved before the response is sent, so a success message is
+  always true.
+- **Search text is rebuilt with every change**, in the same transaction, in `candidate_search`. It
+  has two versions, with and without restricted notes. Accents are removed and `M&A` becomes one word
+  on both sides.
+- **PostgreSQL full-text search now, pgvector later.** The extension is already installed.
+- **The address holds the search**, so Back, reload and bookmarks work.
+- **Resumes are read by a thread inside the app** (`worker.py`), with the line in PostgreSQL. No
+  database connection is held while the AI works.
+- **Its own database on the shared Postgres server**, with a login that can reach nothing else there.

@@ -1,0 +1,164 @@
+"""Fixed vocabularies. Lists that people can extend live in the ``terms`` table instead."""
+
+from enum import StrEnum
+
+
+class Role(StrEnum):
+    """What a person may do."""
+
+    ADMIN = "admin"
+    RECRUITER = "recruiter"
+    RESEARCHER = "researcher"
+    READ_ONLY = "read_only"
+
+
+class Relationship(StrEnum):
+    """General standing with a candidate, separate from any one search."""
+
+    NEW = "new"
+    UNREVIEWED = "unreviewed"
+    ACTIVE = "active"
+    PASSIVE = "passive"
+    NOT_INTERESTED = "not_interested"
+    DO_NOT_CONTACT = "do_not_contact"
+    UNAVAILABLE = "unavailable"
+    PLACED = "placed"
+
+
+class CareerStatus(StrEnum):
+    """Whether the candidate is working now."""
+
+    EMPLOYED = "employed"
+    BETWEEN_ROLES = "between_roles"
+    RETIRED = "retired"
+
+
+class Relocation(StrEnum):
+    """Whether the candidate would move."""
+
+    YES = "yes"
+    MAYBE = "maybe"
+    NO = "no"
+
+
+class ContactKind(StrEnum):
+    """Ways to reach or recognise a person."""
+
+    EMAIL = "email"
+    PHONE = "phone"
+    LINKEDIN = "linkedin"
+    WEBSITE = "website"
+    ALTERNATE_NAME = "alternate_name"
+    EXTERNAL_ID = "external_id"
+
+
+class TermKind(StrEnum):
+    """Lists that people can extend in Settings."""
+
+    INDUSTRY = "industry"
+    FUNCTION = "function"
+    LEADERSHIP = "leadership"
+    EXECUTIVE_LEVEL = "executive_level"
+    SKILL = "skill"
+    OWNERSHIP = "ownership"
+
+
+class NoteType(StrEnum):
+    """What a note is about."""
+
+    GENERAL = "general"
+    CAREER_INTEREST = "career_interest"
+    COMPENSATION = "compensation"
+    AVAILABILITY = "availability"
+    RELOCATION = "relocation"
+    INTERVIEW = "interview"
+    ASSESSMENT = "assessment"
+    REFERENCE = "reference"
+    CLIENT_FEEDBACK = "client_feedback"
+    FOLLOW_UP = "follow_up"
+    REFERRAL = "referral"
+    CONFIDENTIAL = "confidential"
+
+
+class Visibility(StrEnum):
+    """Who can read a note."""
+
+    TEAM = "team"
+    RESTRICTED = "restricted"
+
+
+class InteractionType(StrEnum):
+    """Something that happened between the recruiter and the candidate."""
+
+    EMAIL = "email"
+    CALL = "call"
+    MEETING = "meeting"
+    INTERVIEW = "interview"
+    EXPRESSED_INTEREST = "expressed_interest"
+    DECLINED = "declined"
+    REFERRED_SOMEONE = "referred_someone"
+    PLACED = "placed"
+    FOLLOW_UP = "follow_up"
+    RESUME_RECEIVED = "resume_received"
+
+
+class Direction(StrEnum):
+    """Who started the contact."""
+
+    OUTBOUND = "outbound"
+    INBOUND = "inbound"
+
+
+class RevenueBand(StrEnum):
+    """Company revenue, only when a source states it."""
+
+    UNDER_10M = "under_10m"
+    FROM_10M = "10m_50m"
+    FROM_50M = "50m_100m"
+    FROM_100M = "100m_500m"
+    FROM_500M = "500m_1b"
+    OVER_1B = "over_1b"
+
+
+class EmployeeBand(StrEnum):
+    """Company headcount, only when a source states it."""
+
+    UNDER_50 = "under_50"
+    FROM_50 = "50_250"
+    FROM_250 = "250_1000"
+    FROM_1000 = "1000_5000"
+    OVER_5000 = "over_5000"
+
+
+class Verification(StrEnum):
+    """Whether a person has confirmed a fact."""
+
+    VERIFIED = "verified"
+    UNVERIFIED = "unverified"
+
+
+class ChangeSource(StrEnum):
+    """What made a change. ``resume`` means read from a resume, then approved by a person."""
+
+    MANUAL = "manual"
+    RESUME = "resume"
+    SYSTEM = "system"
+
+
+class DocumentStatus(StrEnum):
+    """Where a resume is on its way into the database."""
+
+    QUEUED = "queued"
+    READING = "reading"
+    PARSING = "parsing"
+    REVIEW = "review"
+    FAILED = "failed"
+    DONE = "done"
+
+
+class TextMethod(StrEnum):
+    """How the text was taken out of a file."""
+
+    EMBEDDED = "embedded"
+    OCR = "ocr"
+    MIXED = "mixed"

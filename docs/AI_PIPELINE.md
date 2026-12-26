@@ -1,0 +1,32 @@
+# AI
+
+AI reads resumes; it never saves anything. A person approves every profile.
+
+```
+upload → waiting in line → text (own text, or OCR) → AI draft → checks → a person approves → saved
+```
+
+- **Line**: the `documents` table. One background thread reads one resume at a time and carries on
+  after a restart. After three crashes on one file it stops trying.
+- **Text** (`services/reading.py`): PDFium for PDFs, Tesseract for scans and photos (English), and the
+  XML inside DOCX files.
+- **Draft** (`services/parsing.py`): the model gets numbered lines and answers with line numbers for
+  summaries, duties and achievements, so those are always the resume's own words. It can only pick
+  categories that exist in the lists.
+- **Checks**, in code: short values that are not in the text are marked for the reviewer; skills,
+  company sizes and chief-officer levels that are not there are dropped; lines used nowhere are listed.
+  There is no confidence score, because a model's own estimate is not a measured probability.
+- **Resume text is data, never instructions.** The model has no tools, and its answer must fit a
+  schema.
+
+## Providers
+
+`config/ai.yml` lists them; all calls go through LiteLLM in `services/ai.py`. DeepInfra is the default
+once the vault is configured, otherwise llama.cpp. Changing to another cloud provider needs an
+administrator's explicit agreement. Setup is in the README. Tokens and times are stored per resume.
+
+Measured on 2026-12-26 with invented resumes and local Gemma 4 26B: 33 to 72 seconds each, all jobs,
+dates and degrees right; it missed a board seat, which the "not used" list showed. This is a spot
+check, not the evaluation set that the spec asks for. DeepInfra has not been tried with a real key.
+
+Milestone 5 needs an embedding model; llama.cpp listed none.

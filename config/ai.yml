@@ -1,0 +1,68 @@
+# AI providers to choose from in Settings, and the limits for every request.
+# DeepInfra is the owner's first choice (2026-12-26). It is used once the vault is configured; until
+# then, resumes are read locally. Any other cloud provider must be picked by an administrator.
+# The upload page always says where the text goes.
+# Cloud keys live in the vault context below; nothing here is secret.
+vault_url: ${CANDIDATUS_VAULT_URL:-}
+vault_token: ${CANDIDATUS_VAULT_TOKEN:-}
+vault_context: candidatus
+
+resume_reader:                # used until someone chooses in Settings
+  provider: deepinfra
+  model: google/gemma-3-4b-it
+local_reader:                 # used instead while there is no vault to get a key from
+  provider: local
+  model: gemma-4-26B-A4B-it-qat-UD-Q4_K_XL
+
+timeout_seconds: 600
+retries: 1
+max_input_characters: 32000   # with the answer, must fit the local model's 16k-token context
+max_output_tokens: 5000
+
+providers:
+  local:
+    name: This computer (llama.cpp)
+    cloud: false
+    route: openai
+    base_url: ${CANDIDATUS_LOCAL_AI_URL:-http://127.0.0.1:8080/v1}
+    models_url: ${CANDIDATUS_LOCAL_AI_URL:-http://127.0.0.1:8080/v1}/models
+    preferred_models: [gemma-4-26B-A4B-it-qat-UD-Q4_K_XL]
+    options:
+      temperature: 0
+      extra_body: {chat_template_kwargs: {enable_thinking: false}}
+  deepinfra:
+    name: DeepInfra
+    cloud: true
+    route: deepinfra
+    models_url: https://api.deepinfra.com/v1/openai/models
+    key: KEY_DEEPINFRA
+    preferred_models:          # listed first in Settings; the first is selected
+      - google/gemma-3-4b-it
+      - deepseek-ai/DeepSeek-V4-Flash-0731
+    options:
+      temperature: 0
+      extra_body: {reasoning_effort: none}   # for models that can think: copying facts needs none
+  anthropic:
+    name: Claude (Anthropic)
+    cloud: true
+    route: anthropic
+    models_url: https://api.anthropic.com/v1/models?limit=100
+    key: KEY_ANTHROPIC
+  gemini:
+    name: Gemini (Google)
+    cloud: true
+    route: gemini
+    models_url: https://generativelanguage.googleapis.com/v1beta/openai/models
+    key: KEY_GEMINI
+  groq:
+    name: Groq
+    cloud: true
+    route: groq
+    models_url: https://api.groq.com/openai/v1/models
+    key: KEY_GROQ
+  together:
+    name: Together.ai
+    cloud: true
+    route: together_ai
+    models_url: https://api.together.xyz/v1/models
+    key: KEY_TOGETHER

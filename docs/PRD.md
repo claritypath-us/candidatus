@@ -1,0 +1,25 @@
+# Requirements
+
+The requirements are in a specification that is kept outside this repository. Its
+technology choices do not apply, except PostgreSQL and pgvector. This page lists where the app
+differs on purpose.
+
+| Spec | Here | Why |
+|---|---|---|
+| React, component library | Svelte 5, Tailwind | Matches the other ClarityPath apps. |
+| Email, phone, links stored on the candidate and in `candidate_identifiers` | Only in `candidate_contacts`; the first of a kind is the main one | One place to edit and to match duplicates. |
+| "Archived" is a relationship status | Separate `archived_at` | Archiving keeps the status the person had. |
+| Full start and end dates | `YYYY` or `YYYY-MM` | Resumes rarely say more; a made-up day would be false precision. |
+| Separate skill, industry and function tables | One `terms` list and `candidate_terms` | Same behaviour, one screen to manage them. |
+| Password reset by email | One-time links made by an administrator or the command line | No mail server needed. |
+| Advanced Boolean search (P1) | `OR`, `-word` and "phrases" now | Parentheses come with milestone 5. |
+| Redis job queue | The `documents` table is the queue | Nothing extra to run, and it moves to Modal or Supabase. |
+| Files in a storage folder or S3 | In PostgreSQL (`document_files`) | One backup holds everything, and erasing a person erases their files. Revisit above about 10,000 resumes. |
+| PyMuPDF, OCRmyPDF | PDFium, Tesseract | PyMuPDF's AGPL licence; no system packages needed. |
+| Confidence score per field | "Not in the resume" marks and a list of unused lines | A model's own score is not a real probability. |
+| `candidate_field_sources` table | Kept in the resume's stored draft | Shown while reviewing; the profile links to the resume. |
+| Document types | Everything uploaded is treated as a resume | To add with bulk import. |
+
+Decisions by the owner: runs in Docker on this machine now and may move to Modal or Supabase; a resume is
+the default way to add a candidate, typing is the exception; AI uses DeepInfra once a key is set and
+this machine otherwise, with a list of providers and models to choose from.

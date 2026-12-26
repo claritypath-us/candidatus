@@ -1,0 +1,84 @@
+# Starting categories, loaded once into an empty database. After that, people edit
+# them in Settings. Nested names are children of the name above them.
+industry:
+  - Healthcare
+  - Life Sciences: [Biotechnology, Pharmaceuticals, Medical Devices]
+  - Technology: [Software / SaaS]
+  - Financial Services: [Banking, Insurance]
+  - Manufacturing
+  - Industrial
+  - Consumer Products
+  - Retail
+  - Energy
+  - Telecommunications
+  - Transportation
+  - Logistics
+  - Real Estate
+  - Construction
+  - Professional Services: [Consulting]
+  - Media
+  - Education
+  - Nonprofit
+  - Government
+function:
+  - CEO / General Management
+  - Finance / CFO
+  - Operations / COO
+  - Technology / CTO
+  - Information Technology / CIO
+  - Human Resources / CHRO
+  - Marketing / CMO
+  - Sales / CRO
+  - Product / CPO
+  - Strategy
+  - Business Development
+  - Legal
+  - Supply Chain
+  - Manufacturing
+  - Engineering
+  - Board Leadership
+  - Private Equity
+  - Investment Management
+leadership:
+  - Executive leadership
+  - P&L ownership
+  - Revenue responsibility
+  - Cost center responsibility
+  - Team leadership
+  - Multi-site operations
+  - International operations
+  - Public company experience
+  - Private equity ownership
+  - Venture-backed business
+  - Family-owned business
+  - Founder experience
+  - Board experience
+  - M&A
+  - Turnaround
+  - Transformation
+  - IPO
+  - Acquisition exit
+executive_level:
+  - CEO
+  - CFO
+  - COO
+  - CTO
+  - CIO
+  - CHRO
+  - CMO
+  - CRO
+  - CPO
+  - General Manager
+  - President
+  - Board Member
+  - Managing Director
+  - Vice President
+  - Director
+ownership:
+  - Public
+  - Private
+  - Private equity-backed
+  - Venture-backed
+  - Family-owned
+  - Nonprofit
+  - Government

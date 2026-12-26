@@ -1,0 +1,698 @@
+"""Typed API contracts. The front end's types are generated from these."""
+
+import re
+from datetime import UTC, date, datetime
+from typing import Annotated, Literal, Self
+from uuid import UUID
+
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
+
+from candidatus.access import Permission
+from candidatus.enums import (
+    CareerStatus,
+    ContactKind,
+    Direction,
+    DocumentStatus,
+    EmployeeBand,
+    InteractionType,
+    NoteType,
+    Relationship,
+    Relocation,
+    RevenueBand,
+    Role,
+    TermKind,
+    TextMethod,
+    Verification,
+    Visibility,
+)
+
+
+def _blank_to_none(value: object) -> object:
+    """Treat an emptied text box as "no value"."""
+    return None if isinstance(value, str) and not value.strip() else value
+
+
+def _email(value: str) -> str:
+    """Check the shape of an email address."""
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value):
+        raise ValueError("Enter an email address like name@example.com.")
+    return value
+
+
+def _not_future(value: date) -> date:
+    """Allow up to tomorrow, so any time zone can log today's call."""
+    if (value - datetime.now(UTC).date()).days > 1:
+        raise ValueError("Choose today or an earlier date.")
+    return value
+
+
+Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+Prose = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20_000)]
+OptionalLine = Annotated[Line | None, BeforeValidator(_blank_to_none)]
+OptionalProse = Annotated[Prose | None, BeforeValidator(_blank_to_none)]
+PartialDate = Annotated[
+    Annotated[str, Field(pattern=r"^(19|20)\d{2}(-(0[1-9]|1[0-2]))?$")] | None,
+    BeforeValidator(_blank_to_none),
+]
+Email = Annotated[Line, AfterValidator(_email), AfterValidator(str.lower)]
+
+
+class In(BaseModel):
+    """Base for request bodies: unknown fields are an error."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class Out(BaseModel):
+    """Base for responses read from database rows."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class Problem(BaseModel):
+    """Every error response."""
+
+    detail: str = Field(description="What went wrong, in words to show a person.")
+    fields: dict[str, str] = Field(default={}, description="Message per invalid field.")
+
+
+# --- People and signing in ---------------------------------------------------
+
+
+class SignIn(In):
+    """Sign-in details."""
+
+    email: Line
+    password: str = Field(max_length=1000)
+
+
+class Me(BaseModel):
+    """The signed-in person."""
+
+    id: UUID
+    name: str
+    email: str
+    role: Role
+    permissions: list[Permission]
+
+
+class PasswordChange(In):
+    """Change your own password."""
+
+    current_password: str = Field(max_length=1000)
+    new_password: str = Field(max_length=1000)
+
+
+class PasswordFromLink(In):
+    """Choose a password with a one-time link."""
+
+    token: str = Field(max_length=200)
+    new_password: str = Field(max_length=1000)
+
+
+class Person(Out):
+    """Someone who can own a candidate."""
+
+    id: UUID
+    name: str
+    is_active: bool
+
+
+class UserCreate(In):
+    """Invite a person."""
+
+    email: Email
+    name: Line
+    role: Role
+
+
+class UserUpdate(In):
+    """Change a person's name, role or access."""
+
+    name: Line | None = None
+    role: Role | None = None
+    is_active: bool | None = None
+
+
+class UserOut(Person):
+    """A person, as administrators see them."""
+
+    email: str
+    role: Role
+    created_at: datetime
+    has_password: bool
+
+
+class PasswordLinkOut(BaseModel):
+    """A one-time link to hand to a person."""
+
+    token: str
+    expires_at: datetime
+
+
+# --- Lists -------------------------------------------------------------------
+
+
+class TermCreate(In):
+    """Add an entry to a list."""
+
+    kind: TermKind
+    name: Line
+    parent_id: UUID | None = None
+
+
+class TermUpdate(In):
+    """Rename an entry, or hide it from new choices."""
+
+    name: Line | None = None
+    is_active: bool | None = None
+
+
+class TermOut(Out):
+    """An entry in a list."""
+
+    id: UUID
+    kind: TermKind
+    name: str
+    parent_id: UUID | None
+    is_active: bool
+
+
+class TagOut(Out):
+    """A tag."""
+
+    id: UUID
+    name: str
+
+
+# --- Candidates --------------------------------------------------------------
+
+
+class ContactIn(In):
+    """An email, phone, link or other name."""
+
+    kind: ContactKind
+    value: Line
+
+    @model_validator(mode="after")
+    def check_value(self) -> Self:
+        """Check emails, and allow only web addresses as links."""
+        if self.kind is ContactKind.EMAIL:
+            _email(self.value)
+        elif self.kind in {ContactKind.LINKEDIN, ContactKind.WEBSITE}:
+            if not re.match(r"[a-z][a-z0-9+.-]*:", self.value, re.IGNORECASE):
+                self.value = f"https://{self.value}"
+            if not re.fullmatch(r"https?://[^\s/]+\.\S+", self.value, re.IGNORECASE):
+                raise ValueError("Enter a web address like https://example.com.")
+        return self
+
+
+class ContactOut(Out):
+    """An email, phone, link or other name."""
+
+    kind: ContactKind
+    value: str
+    verification: Verification
+
+
+class CandidateUpdate(In):
+    """Fields to change. Leave a field out to keep it; send null to clear it."""
+
+    first_name: OptionalLine = None
+    middle_name: OptionalLine = None
+    last_name: OptionalLine = None
+    preferred_name: OptionalLine = None
+    suffix: OptionalLine = None
+    current_title: OptionalLine = None
+    current_employer: OptionalLine = None
+    career_status: CareerStatus | None = None
+    location_city: OptionalLine = None
+    location_state: OptionalLine = None
+    location_country: OptionalLine = None
+    preferred_location: OptionalLine = None
+    relocation: Relocation | None = None
+    relationship_status: Relationship = Relationship.NEW
+    profile_summary: OptionalProse = None
+    source: OptionalLine = None
+    owner_id: UUID | None = None
+    contacts: list[ContactIn] = Field(
+        default=[], max_length=50, description="Replaces the whole list; first of a kind is main."
+    )
+    tags: list[Line] = Field(
+        default=[], max_length=100, description="Tag names; new ones are added."
+    )
+    term_ids: list[UUID] = Field(
+        default=[], max_length=200, description="Every list entry except skills."
+    )
+    skills: list[Line] = Field(
+        default=[], max_length=200, description="Skill names; new ones are added."
+    )
+
+
+class CandidateCreate(CandidateUpdate):
+    """A new candidate, with an optional first note."""
+
+    note: OptionalProse = None
+
+
+class PositionFields(BaseModel):
+    """A job. Dates are YYYY or YYYY-MM."""
+
+    employer: Line
+    title: Line
+    function_id: UUID | None = None
+    industry_id: UUID | None = None
+    ownership_id: UUID | None = None
+    location: OptionalLine = None
+    start_date: PartialDate = None
+    end_date: PartialDate = None
+    is_current: bool = False
+    responsibilities: OptionalProse = None
+    achievements: OptionalProse = None
+    revenue_band: RevenueBand | None = None
+    employee_band: EmployeeBand | None = None
+    team_size: int | None = Field(default=None, ge=0, le=5_000_000)
+    pnl_responsibility: OptionalLine = None
+    geographic_scope: OptionalLine = None
+    board_experience: bool = False
+    ma_experience: bool = False
+
+
+class PositionIn(PositionFields, In):
+    """A job to save."""
+
+    @model_validator(mode="after")
+    def check_dates(self) -> Self:
+        """Keep the dates consistent with each other."""
+        if self.is_current and self.end_date:
+            raise ValueError("A current job has no end date.")
+        if self.start_date and self.end_date:
+            shared = min(len(self.start_date), len(self.end_date))
+            if self.end_date[:shared] < self.start_date[:shared]:
+                raise ValueError("The end date is before the start date.")
+        return self
+
+
+class PositionOut(PositionFields, Out):
+    """A job on a candidate's record."""
+
+    id: UUID
+    verification: Verification
+
+
+class EducationFields(BaseModel):
+    """A degree, certification or license."""
+
+    is_certification: bool = False
+    institution: OptionalLine = None
+    degree: OptionalLine = None
+    field_of_study: OptionalLine = None
+    graduation_year: int | None = Field(default=None, ge=1900, le=2100)
+
+
+class EducationIn(EducationFields, In):
+    """An education entry to save."""
+
+    @model_validator(mode="after")
+    def check_not_empty(self) -> Self:
+        """Require something that identifies the entry."""
+        if not (self.institution or self.degree):
+            raise ValueError("Enter the institution or the qualification.")
+        return self
+
+
+class EducationOut(EducationFields, Out):
+    """An education entry on a candidate's record."""
+
+    id: UUID
+    verification: Verification
+
+
+class CandidateRow(BaseModel):
+    """A candidate in a list."""
+
+    id: UUID
+    display_name: str
+    current_title: str | None
+    current_employer: str | None
+    location: str | None
+    relationship_status: Relationship
+    tags: list[str]
+    last_contact_on: date | None
+    created_at: datetime
+    archived_at: datetime | None
+
+
+class CandidatePage(BaseModel):
+    """One page of a candidate list."""
+
+    items: list[CandidateRow]
+    total: int
+    page: int
+    page_size: int
+
+
+class CandidateOut(Out):
+    """A complete candidate profile."""
+
+    id: UUID
+    display_name: str
+    first_name: str | None
+    middle_name: str | None
+    last_name: str | None
+    preferred_name: str | None
+    suffix: str | None
+    current_title: str | None
+    current_employer: str | None
+    career_status: CareerStatus | None
+    location_city: str | None
+    location_state: str | None
+    location_country: str | None
+    preferred_location: str | None
+    relocation: Relocation | None
+    relationship_status: Relationship
+    profile_summary: str | None
+    source: str | None
+    owner: Person | None
+    creator: Person | None
+    created_at: datetime
+    updated_at: datetime
+    last_verified_at: datetime | None
+    archived_at: datetime | None
+    contacts: list[ContactOut]
+    positions: list[PositionOut]
+    education: list[EducationOut]
+    terms: list[TermOut]
+    tags: list[TagOut]
+    last_contact_on: date | None
+
+
+class NoteIn(In):
+    """A note. Confidential notes are always restricted."""
+
+    note_type: NoteType = NoteType.GENERAL
+    visibility: Visibility = Visibility.TEAM
+    content: Prose
+
+    @model_validator(mode="after")
+    def restrict_confidential(self) -> Self:
+        """Keep a confidential note from being shared with the whole team."""
+        if self.note_type is NoteType.CONFIDENTIAL:
+            self.visibility = Visibility.RESTRICTED
+        return self
+
+
+class NoteOut(Out):
+    """A note."""
+
+    id: UUID
+    note_type: NoteType
+    visibility: Visibility
+    content: str
+    created_at: datetime
+    updated_at: datetime | None
+    author: Person
+
+
+class InteractionIn(In):
+    """A call, email, meeting or other contact."""
+
+    interaction_type: InteractionType
+    occurred_on: Annotated[date, AfterValidator(_not_future)]
+    direction: Direction | None = None
+    summary: OptionalProse = None
+    outcome: OptionalLine = None
+
+
+class InteractionOut(Out):
+    """A logged contact."""
+
+    id: UUID
+    interaction_type: InteractionType
+    occurred_on: date
+    direction: Direction | None
+    summary: str | None
+    outcome: str | None
+    created_at: datetime
+    author: Person
+
+
+class ChangeOut(BaseModel):
+    """A recorded change. ``changes`` maps each field to its old and new value."""
+
+    id: UUID
+    at: datetime
+    user: str | None
+    entity: str
+    action: str
+    source: str
+    changes: dict[str, list[object]]
+
+
+class History(BaseModel):
+    """Everything that happened with a candidate, newest first in each list."""
+
+    notes: list[NoteOut]
+    interactions: list[InteractionOut]
+    changes: list[ChangeOut]
+
+
+# --- Resumes -----------------------------------------------------------------
+
+
+class Source(BaseModel):
+    """The line of the resume that a value came from."""
+
+    page: int
+    text: str
+
+
+class DraftPosition(PositionFields):
+    """A job read from a resume. Unlike a saved job, it may still lack its employer or title."""
+
+    employer: OptionalLine = None  # type: ignore[assignment]
+    title: OptionalLine = None  # type: ignore[assignment]
+    source: Source | None = None
+    doubts: list[str] = Field(default=[], description="Fields whose value is not in the text.")
+
+
+class DraftEducation(EducationFields):
+    """An education entry read from a resume."""
+
+    source: Source | None = None
+    doubts: list[str] = Field(default=[], description="Fields whose value is not in the text.")
+
+
+class ResumeDraft(BaseModel):
+    """What was read from a resume. Nothing is saved to a candidate before a person approves."""
+
+    candidate: CandidateUpdate
+    positions: list[DraftPosition] = []
+    education: list[DraftEducation] = []
+    sources: dict[str, Source] = Field(default={}, description="Where each value was found.")
+    doubts: list[str] = Field(default=[], description="Fields whose value is not in the text.")
+    unused: list[Source] = Field(
+        default=[], description="Lines that ended up nowhere, in case something was missed."
+    )
+    shortened: bool = Field(default=False, description="Only the first part was read.")
+
+
+class ResumeApproval(In):
+    """The checked details to save, for a new or an existing candidate."""
+
+    candidate_id: UUID | None = Field(
+        default=None, description="Add to this candidate; leave out to create one."
+    )
+    candidate: CandidateUpdate
+    positions: list[PositionIn] = Field(default=[], max_length=100)
+    education: list[EducationIn] = Field(default=[], max_length=100)
+    document_date: PartialDate = None
+
+
+class DocumentOut(Out):
+    """An uploaded resume."""
+
+    id: UUID
+    candidate_id: UUID | None
+    filename: str
+    mime_type: str
+    file_size: int
+    status: DocumentStatus
+    error: str | None
+    document_date: str | None
+    uploaded_at: datetime
+    page_count: int | None
+    text_method: TextMethod | None
+    model: str | None
+
+
+class Uploaded(BaseModel):
+    """The result of an upload."""
+
+    document: DocumentOut
+    duplicate: bool = Field(description="True if this exact file was already here.")
+
+
+class Match(BaseModel):
+    """Someone in the database who may be the same person."""
+
+    id: UUID
+    display_name: str
+    current_title: str | None
+    current_employer: str | None
+    reason: str
+
+
+class DocumentDetail(DocumentOut):
+    """A resume with everything needed to review it."""
+
+    target_id: UUID | None
+    text: str | None
+    draft: ResumeDraft | None
+    matches: list[Match]
+
+
+class Reader(BaseModel):
+    """The AI model that reads resumes."""
+
+    provider: str
+    model: str
+    cloud: bool = Field(description="True if resume text leaves this machine.")
+
+
+class ResumeQueue(BaseModel):
+    """Resumes that are not on a candidate's record yet."""
+
+    reader: Reader
+    max_megabytes: int
+    items: list[DocumentOut]
+
+
+class AiProviderOut(BaseModel):
+    """An AI provider."""
+
+    id: str
+    name: str
+    cloud: bool
+    preferred_models: list[str] = Field(description="Models to list first.")
+
+
+class AiOptions(BaseModel):
+    """The chosen model and the providers on offer."""
+
+    provider: str
+    model: str
+    providers: list[AiProviderOut]
+
+
+class AiChoiceIn(In):
+    """Choose the model that reads resumes."""
+
+    provider: Line
+    model: Line
+    allow_cloud: bool = Field(
+        default=False, description="Must be true to send resume text to a cloud provider."
+    )
+
+
+# --- Finding candidates ------------------------------------------------------
+
+Sort = Literal["relevance", "name", "title", "employer", "added", "last_contact"]
+Filter = Annotated[
+    Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None,
+    BeforeValidator(_blank_to_none),
+]
+
+
+class CandidateFilters(In):
+    """Search words and filters. All of them must match."""
+
+    q: Filter = Field(default=None, description='Words, "exact phrases", OR, and -excluded.')
+    title: Filter = None
+    past_titles: bool = Field(default=True, description="Also look at earlier jobs' titles.")
+    employer: Filter = None
+    location: Filter = None
+    education: Filter = None
+    status: list[Relationship] = []
+    term: list[UUID] = Field(
+        default=[],
+        description="Any chosen industry, function or level; every chosen skill or leadership.",
+    )
+    tag: list[UUID] = Field(default=[], description="Every chosen tag.")
+    owner: UUID | None = None
+    min_years: int | None = Field(default=None, ge=0, le=80)
+    board: bool = False
+    ma: bool = False
+    added_from: date | None = None
+    added_to: date | None = None
+    contacted_since: date | None = None
+    not_contacted_since: date | None = Field(
+        default=None, description="Last contact was before this date, or never."
+    )
+    hide_archived: bool = False
+    sort: Sort | None = Field(default=None, description="Default: relevance, or newest first.")
+
+
+class PagedFilters(CandidateFilters):
+    """Filters plus the page to return."""
+
+    page: int = Field(default=1, ge=1, le=100_000)
+
+
+ExportField = Literal[
+    "name", "title", "employer", "city", "state", "country", "email", "phone", "linkedin",
+    "status", "industries", "functions", "levels", "leadership", "skills", "education", "tags",
+    "owner", "source", "last_contact", "added", "archived",
+]  # fmt: skip
+
+
+class ExportRequest(CandidateFilters):
+    """The list to export, as shown on screen."""
+
+    format: Literal["csv", "xlsx"] = "xlsx"
+    fields: list[ExportField] = Field(min_length=1)
+
+
+# --- Dashboard ---------------------------------------------------------------
+
+
+class RecentCandidate(BaseModel):
+    """A candidate this person opened lately."""
+
+    id: UUID
+    display_name: str
+    current_title: str | None
+    current_employer: str | None
+    viewed_at: datetime
+
+
+class Activity(BaseModel):
+    """A recent change to any candidate."""
+
+    id: UUID
+    at: datetime
+    user: str | None
+    candidate_id: UUID
+    candidate_name: str
+    entity: str
+    action: str
+
+
+class Dashboard(BaseModel):
+    """Numbers and lists for the first screen."""
+
+    total: int
+    needs_review: int
+    added_last_30_days: int
+    archived: int
+    resumes_waiting: int
+    recently_viewed: list[RecentCandidate]
+    activity: list[Activity]

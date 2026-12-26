@@ -1,0 +1,461 @@
+"""Database tables. Migrations in ``migrations/versions`` must match."""
+
+from datetime import date, datetime
+from typing import Any, ClassVar
+from uuid import UUID, uuid4
+
+from sqlalchemy import (
+    CheckConstraint,
+    Computed,
+    DateTime,
+    ForeignKey,
+    Index,
+    LargeBinary,
+    MetaData,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+from candidatus.enums import (
+    CareerStatus,
+    ChangeSource,
+    ContactKind,
+    Direction,
+    DocumentStatus,
+    EmployeeBand,
+    InteractionType,
+    NoteType,
+    Relationship,
+    Relocation,
+    RevenueBand,
+    Role,
+    TermKind,
+    TextMethod,
+    Verification,
+    Visibility,
+)
+
+_CODES = (
+    CareerStatus, ChangeSource, ContactKind, Direction, DocumentStatus, EmployeeBand,
+    InteractionType, NoteType, Relationship, Relocation, RevenueBand, Role, TermKind, TextMethod,
+    Verification, Visibility,
+)  # fmt: skip
+
+
+class Base(DeclarativeBase):
+    """Shared column types and constraint names."""
+
+    metadata = MetaData(
+        naming_convention={
+            "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+            "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+            "ck": "ck_%(table_name)s_%(constraint_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_name)s",
+            "pk": "pk_%(table_name)s",
+        }
+    )
+    type_annotation_map: ClassVar[dict[Any, Any]] = {
+        datetime: DateTime(timezone=True),
+        str: Text(),
+        dict[str, Any]: JSONB(),
+        # Codes are plain text; Pydantic validates them on the way in.
+        **{code: String(32) for code in _CODES},
+    }
+
+
+class User(Base):
+    """A person who can sign in."""
+
+    __tablename__ = "users"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    email: Mapped[str] = mapped_column(unique=True)
+    name: Mapped[str]
+    role: Mapped[Role]
+    password_hash: Mapped[str | None]
+    is_active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class LoginSession(Base):
+    """A signed-in browser. Only a hash of its cookie is stored."""
+
+    __tablename__ = "login_sessions"
+
+    token_hash: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    last_seen_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    user: Mapped[User] = relationship()
+
+
+class PasswordLink(Base):
+    """A one-time link for choosing a password. Only a hash of it is stored."""
+
+    __tablename__ = "password_links"
+
+    token_hash: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
+    expires_at: Mapped[datetime]
+    user: Mapped[User] = relationship()
+
+
+class FailedLogin(Base):
+    """A wrong password, kept briefly to slow down guessing."""
+
+    __tablename__ = "failed_logins"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    email: Mapped[str] = mapped_column(index=True)
+    at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Term(Base):
+    """One entry in an extendable list, such as an industry or a skill."""
+
+    __tablename__ = "terms"
+    __table_args__ = (UniqueConstraint("kind", "normalized_name"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    kind: Mapped[TermKind]
+    name: Mapped[str]
+    normalized_name: Mapped[str]
+    parent_id: Mapped[UUID | None] = mapped_column(ForeignKey("terms.id"), index=True)
+    is_active: Mapped[bool] = mapped_column(default=True)
+
+
+class Tag(Base):
+    """A free-form label."""
+
+    __tablename__ = "tags"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    name: Mapped[str]
+    normalized_name: Mapped[str] = mapped_column(unique=True)
+
+
+class Candidate(Base):
+    """One person, with one permanent id."""
+
+    __tablename__ = "candidates"
+    __table_args__ = (
+        Index(
+            "ix_candidates_normalized_name_trgm",
+            "normalized_name",
+            postgresql_using="gin",
+            postgresql_ops={"normalized_name": "gin_trgm_ops"},
+        ),
+        Index("ix_candidates_created_at_id", "created_at", "id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    first_name: Mapped[str | None]
+    middle_name: Mapped[str | None]
+    last_name: Mapped[str | None]
+    preferred_name: Mapped[str | None]
+    suffix: Mapped[str | None]
+    display_name: Mapped[str]
+    normalized_name: Mapped[str]
+    current_title: Mapped[str | None]
+    current_employer: Mapped[str | None]
+    career_status: Mapped[CareerStatus | None]
+    location_city: Mapped[str | None]
+    location_state: Mapped[str | None]
+    location_country: Mapped[str | None]
+    preferred_location: Mapped[str | None]
+    relocation: Mapped[Relocation | None]
+    relationship_status: Mapped[Relationship] = mapped_column(index=True)
+    profile_summary: Mapped[str | None]
+    source: Mapped[str | None]
+    owner_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
+    created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    last_verified_at: Mapped[datetime | None]
+    archived_at: Mapped[datetime | None]
+
+    owner: Mapped[User | None] = relationship(foreign_keys=[owner_id])
+    creator: Mapped[User | None] = relationship(foreign_keys=[created_by])
+    contacts: Mapped[list["Contact"]] = relationship(
+        order_by="Contact.position", cascade="all, delete-orphan", passive_deletes=True
+    )
+    positions: Mapped[list["Position"]] = relationship(
+        order_by=lambda: (Position.is_current.desc(), Position.start_date.desc().nulls_last()),
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    education: Mapped[list["Education"]] = relationship(
+        order_by=lambda: Education.graduation_year.desc().nulls_last(),
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    terms: Mapped[list["CandidateTerm"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True
+    )
+    tags: Mapped[list[Tag]] = relationship(secondary="candidate_tags", order_by=Tag.name)
+
+
+class Contact(Base):
+    """An email, phone, link or other name. The first of a kind is the main one."""
+
+    __tablename__ = "candidate_contacts"
+    __table_args__ = (Index("ix_candidate_contacts_lookup", "kind", "normalized_value"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    candidate_id: Mapped[UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[ContactKind]
+    value: Mapped[str]
+    normalized_value: Mapped[str]
+    position: Mapped[int]
+    source: Mapped[ChangeSource]
+    verification: Mapped[Verification]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+_PARTIAL_DATE = r"~ '^\d{4}(-(0[1-9]|1[0-2]))?$'"
+
+
+class Position(Base):
+    """One job. Dates are ``YYYY`` or ``YYYY-MM``, as precise as the source was."""
+
+    __tablename__ = "candidate_positions"
+    __table_args__ = (
+        CheckConstraint(f"start_date {_PARTIAL_DATE}", name="start_date"),
+        CheckConstraint(f"end_date {_PARTIAL_DATE}", name="end_date"),
+        CheckConstraint("NOT (is_current AND end_date IS NOT NULL)", name="current_has_no_end"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    candidate_id: Mapped[UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), index=True
+    )
+    employer: Mapped[str]
+    title: Mapped[str]
+    function_id: Mapped[UUID | None] = mapped_column(ForeignKey("terms.id"))
+    industry_id: Mapped[UUID | None] = mapped_column(ForeignKey("terms.id"))
+    ownership_id: Mapped[UUID | None] = mapped_column(ForeignKey("terms.id"))
+    location: Mapped[str | None]
+    start_date: Mapped[str | None]
+    end_date: Mapped[str | None]
+    is_current: Mapped[bool] = mapped_column(default=False)
+    responsibilities: Mapped[str | None]
+    achievements: Mapped[str | None]
+    revenue_band: Mapped[RevenueBand | None]
+    employee_band: Mapped[EmployeeBand | None]
+    team_size: Mapped[int | None]
+    pnl_responsibility: Mapped[str | None]
+    geographic_scope: Mapped[str | None]
+    board_experience: Mapped[bool] = mapped_column(default=False)
+    ma_experience: Mapped[bool] = mapped_column(default=False)
+    source: Mapped[ChangeSource]
+    verification: Mapped[Verification]
+
+
+class Education(Base):
+    """A degree, certification or license."""
+
+    __tablename__ = "candidate_education"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    candidate_id: Mapped[UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), index=True
+    )
+    is_certification: Mapped[bool] = mapped_column(default=False)
+    institution: Mapped[str | None]
+    degree: Mapped[str | None]
+    field_of_study: Mapped[str | None]
+    graduation_year: Mapped[int | None]
+    source: Mapped[ChangeSource]
+    verification: Mapped[Verification]
+
+
+class CandidateTerm(Base):
+    """An industry, function, leadership area, level or skill a candidate has."""
+
+    __tablename__ = "candidate_terms"
+
+    candidate_id: Mapped[UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), primary_key=True
+    )
+    term_id: Mapped[UUID] = mapped_column(ForeignKey("terms.id"), primary_key=True, index=True)
+    source: Mapped[ChangeSource]
+    verification: Mapped[Verification]
+    term: Mapped[Term] = relationship()
+
+
+class CandidateTag(Base):
+    """A tag on a candidate."""
+
+    __tablename__ = "candidate_tags"
+
+    candidate_id: Mapped[UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), primary_key=True
+    )
+    tag_id: Mapped[UUID] = mapped_column(
+        ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Note(Base):
+    """A dated recruiter note."""
+
+    __tablename__ = "candidate_notes"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    candidate_id: Mapped[UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), index=True
+    )
+    note_type: Mapped[NoteType]
+    visibility: Mapped[Visibility]
+    content: Mapped[str]
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime | None]
+    author: Mapped[User] = relationship()
+
+
+class Interaction(Base):
+    """A call, email, meeting or other contact."""
+
+    __tablename__ = "candidate_interactions"
+    __table_args__ = (Index(None, "candidate_id", "occurred_on"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    candidate_id: Mapped[UUID] = mapped_column(ForeignKey("candidates.id", ondelete="CASCADE"))
+    interaction_type: Mapped[InteractionType]
+    occurred_on: Mapped[date]
+    direction: Mapped[Direction | None]
+    summary: Mapped[str | None]
+    outcome: Mapped[str | None]
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    author: Mapped[User] = relationship()
+
+
+class Document(Base):
+    """A resume file and everything read from it. ``candidate_id`` is set on approval."""
+
+    __tablename__ = "documents"
+    __table_args__ = (
+        CheckConstraint(f"document_date {_PARTIAL_DATE}", name="document_date"),
+        Index(None, "status", "uploaded_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    candidate_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), index=True
+    )
+    # Whose profile it was uploaded from. Nothing is added to them before approval.
+    target_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), index=True
+    )
+    filename: Mapped[str]
+    mime_type: Mapped[str]
+    file_size: Mapped[int]
+    sha256: Mapped[str] = mapped_column(unique=True)
+    document_date: Mapped[str | None]
+    uploaded_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    uploaded_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    reviewed_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+    reviewed_at: Mapped[datetime | None]
+
+    status: Mapped[DocumentStatus]
+    error: Mapped[str | None]
+    attempts: Mapped[int] = mapped_column(default=0)
+    claimed_at: Mapped[datetime | None]
+
+    # Pages are separated by form feeds.
+    text: Mapped[str | None]
+    text_method: Mapped[TextMethod | None]
+    page_count: Mapped[int | None]
+    read_ms: Mapped[int | None]
+
+    draft: Mapped[dict[str, Any] | None]
+    model: Mapped[str | None]
+    parse_ms: Mapped[int | None]
+    input_tokens: Mapped[int | None]
+    output_tokens: Mapped[int | None]
+
+
+class DocumentFile(Base):
+    """The original file, unchanged. Kept apart so lists never load it."""
+
+    __tablename__ = "document_files"
+
+    document_id: Mapped[UUID] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), primary_key=True
+    )
+    content: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class AppSetting(Base):
+    """A choice made in Settings, such as which AI reads resumes."""
+
+    __tablename__ = "app_settings"
+
+    name: Mapped[str] = mapped_column(primary_key=True)
+    value: Mapped[dict[str, Any]]
+
+
+class CandidateSearch(Base):
+    """Search text for one candidate, rebuilt whenever the candidate changes.
+
+    ``team_text`` leaves out restricted notes; ``full_text`` includes them.
+    """
+
+    __tablename__ = "candidate_search"
+    __table_args__ = (
+        Index(None, "team_text", postgresql_using="gin"),
+        Index(None, "full_text", postgresql_using="gin"),
+    )
+
+    candidate_id: Mapped[UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), primary_key=True
+    )
+    team_text: Mapped[str] = mapped_column(TSVECTOR)
+    restricted_text: Mapped[str] = mapped_column(TSVECTOR)
+    full_text: Mapped[str] = mapped_column(
+        TSVECTOR, Computed("team_text || restricted_text", persisted=True)
+    )
+
+
+class CandidateView(Base):
+    """When someone last opened a candidate."""
+
+    __tablename__ = "candidate_views"
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    candidate_id: Mapped[UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    viewed_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class AuditEntry(Base):
+    """One recorded change. Never holds note text or passwords."""
+
+    __tablename__ = "audit_log"
+    __table_args__ = (Index(None, "candidate_id", "at"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
+    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+    request_id: Mapped[str]
+    # No foreign key: the fact that a deletion happened must outlive the candidate.
+    candidate_id: Mapped[UUID | None]
+    entity: Mapped[str]
+    entity_id: Mapped[UUID | None]
+    action: Mapped[str]
+    changes: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    source: Mapped[ChangeSource]
+    restricted: Mapped[bool] = mapped_column(default=False)
+    user: Mapped[User | None] = relationship()
