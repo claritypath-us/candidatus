@@ -88,6 +88,14 @@ class ResumeSettings(_Section):
     max_attempts: int = Field(ge=1)
 
 
+class ImportSettings(_Section):
+    """Limits for ZIP archives and spreadsheets."""
+
+    max_zip_megabytes: int = Field(ge=1)
+    max_files: int = Field(ge=1)
+    max_rows: int = Field(ge=1)
+
+
 class LoggingSettings(_Section):
     """Log output."""
 
@@ -104,6 +112,7 @@ class Settings(_Section):
     search: SearchSettings
     export: ExportSettings
     resumes: ResumeSettings
+    imports: ImportSettings
     logging: LoggingSettings
 
 
@@ -117,6 +126,7 @@ class AiProvider(_Section):
     models_url: str
     key: str | None = Field(default=None, description="Name of its key in the vault.")
     preferred_models: list[str] = Field(default=[], description="Listed first in Settings.")
+    parallel: int = Field(default=1, ge=1, description="Resumes to send at the same time.")
     options: dict[str, Any] = {}
 
 

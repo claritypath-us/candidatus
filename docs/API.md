@@ -15,4 +15,9 @@ running app.
 - `POST /documents` uploads a resume; poll `GET /documents/{id}` until `status` is `review`, then send
   the corrected details to `POST /documents/{id}/approve`.
 
-Merge, bulk imports, assignments and dossiers from the spec arrive with their milestones.
+- `POST /imports` starts a batch; send resumes or ZIP files to `/imports/{id}/files`, then poll
+  `GET /imports/{id}`. `/imports/lists/preview` and `/imports/lists` do the same for spreadsheets.
+- `POST /candidates/{id}/merge` merges another record into this one; `POST /merges/{id}/undo`
+  separates them. The old id keeps working for reading and returns the record that was kept.
+
+Assignments and dossiers from the spec arrive with their milestones.

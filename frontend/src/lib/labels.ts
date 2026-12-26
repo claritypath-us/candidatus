@@ -115,6 +115,48 @@ export const progress: Labels<'DocumentStatus'> = {
   done: 'Saved',
 };
 
+export const item: Labels<'ItemStatus'> = {
+  waiting: 'Waiting',
+  reading: 'Being read',
+  review: 'To check',
+  done: 'Saved',
+  duplicate: 'Exact copy',
+  failed: 'Could not be read',
+  refused: 'Not accepted',
+  skipped: 'Left out',
+  cancelled: 'Cancelled',
+};
+
+export const listField: Labels<'ListField'> = {
+  full_name: 'Full name',
+  first_name: 'First name',
+  middle_name: 'Middle name',
+  last_name: 'Last name',
+  preferred_name: 'Preferred name',
+  suffix: 'Suffix',
+  current_title: 'Current title',
+  current_employer: 'Current employer',
+  email: 'Email',
+  phone: 'Phone',
+  linkedin: 'LinkedIn',
+  website: 'Website',
+  location: 'City, state, country',
+  location_city: 'City',
+  location_state: 'State or region',
+  location_country: 'Country',
+  relationship_status: 'Relationship',
+  industry: 'Industries',
+  function: 'Functions',
+  executive_level: 'Levels held',
+  leadership: 'Leadership experience',
+  skill: 'Skills',
+  tags: 'Tags',
+  profile_summary: 'Summary',
+  source: 'Source',
+  note: 'Keep in a note',
+  ignore: 'Leave out',
+};
+
 /** Says whether a resume is still on its way to being ready. */
 export function busy(status: Schemas['DocumentStatus']): boolean {
   return status === 'queued' || status === 'reading' || status === 'parsing';

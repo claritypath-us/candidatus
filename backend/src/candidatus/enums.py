@@ -138,10 +138,16 @@ class Verification(StrEnum):
 
 
 class ChangeSource(StrEnum):
-    """What made a change. ``resume`` means read from a resume, then approved by a person."""
+    """What made a change.
+
+    ``resume`` means read from a resume, then approved by a person; ``import`` means copied from a
+    spreadsheet; ``merge`` means it came from another profile of the same person.
+    """
 
     MANUAL = "manual"
     RESUME = "resume"
+    IMPORT = "import"
+    MERGE = "merge"
     SYSTEM = "system"
 
 
@@ -154,6 +160,70 @@ class DocumentStatus(StrEnum):
     REVIEW = "review"
     FAILED = "failed"
     DONE = "done"
+
+
+class ImportState(StrEnum):
+    """Whether a batch may be worked on."""
+
+    RUNNING = "running"
+    PAUSED = "paused"
+    CANCELLED = "cancelled"
+
+
+class ItemStatus(StrEnum):
+    """What happened to one file or one spreadsheet row of a batch."""
+
+    WAITING = "waiting"
+    READING = "reading"
+    REVIEW = "review"
+    DONE = "done"
+    DUPLICATE = "duplicate"
+    FAILED = "failed"
+    REFUSED = "refused"
+    SKIPPED = "skipped"
+    CANCELLED = "cancelled"
+
+
+class IdentityKind(StrEnum):
+    """What can show that two records are about one person, strongest first."""
+
+    EMAIL = "email"
+    LINKEDIN = "linkedin"
+    PHONE = "phone"
+    TEXT = "text"
+    NAME = "name"
+
+
+class ListField(StrEnum):
+    """Where a spreadsheet column goes."""
+
+    FULL_NAME = "full_name"
+    FIRST_NAME = "first_name"
+    MIDDLE_NAME = "middle_name"
+    LAST_NAME = "last_name"
+    PREFERRED_NAME = "preferred_name"
+    SUFFIX = "suffix"
+    CURRENT_TITLE = "current_title"
+    CURRENT_EMPLOYER = "current_employer"
+    EMAIL = "email"
+    PHONE = "phone"
+    LINKEDIN = "linkedin"
+    WEBSITE = "website"
+    LOCATION = "location"
+    LOCATION_CITY = "location_city"
+    LOCATION_STATE = "location_state"
+    LOCATION_COUNTRY = "location_country"
+    RELATIONSHIP_STATUS = "relationship_status"
+    INDUSTRY = "industry"
+    FUNCTION = "function"
+    EXECUTIVE_LEVEL = "executive_level"
+    LEADERSHIP = "leadership"
+    SKILL = "skill"
+    TAGS = "tags"
+    PROFILE_SUMMARY = "profile_summary"
+    SOURCE = "source"
+    NOTE = "note"
+    IGNORE = "ignore"
 
 
 class TextMethod(StrEnum):

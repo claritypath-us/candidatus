@@ -7,7 +7,7 @@
   const OBJECT: Record<string, string> = { candidate: '', position: ' a job for', education: ' education for', note: ' a note on', interaction: ' contact with', document: ' a resume for' };
 
   /** Describes a change, such as "Pat added a note on Ana Ruiz". */
-  const verb = (item: Schemas['Activity']) => `${item.user ?? 'System'} ${item.action}${OBJECT[item.entity] ?? ''}`;
+  const verb = (item: Schemas['Activity']) => `${item.user ?? 'System'} ${item.action}${item.action === 'merged' ? ' another profile into' : (OBJECT[item.entity] ?? '')}`;
   const tiles = (data: Schemas['Dashboard']): { name: string; count: number; href?: string }[] => [
     { name: 'Candidates', count: data.total, href: '#/candidates' },
     { name: 'New or unreviewed', count: data.needs_review, href: '#/candidates?status=new&status=unreviewed&hide_archived=true' },

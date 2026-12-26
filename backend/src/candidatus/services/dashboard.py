@@ -32,7 +32,9 @@ def summary(db: Session, actor: Actor) -> Dashboard:
             func.count().filter(live, review),
             func.count().filter(Candidate.created_at >= month_ago),
             func.count().filter(Candidate.archived_at.is_not(None)),
-        ).select_from(Candidate)
+        )
+        .select_from(Candidate)
+        .where(Candidate.merged_into_id.is_(None))
     ).one()
     waiting = db.scalar(
         select(func.count()).select_from(Document).where(Document.status != DocumentStatus.DONE)
@@ -40,7 +42,7 @@ def summary(db: Session, actor: Actor) -> Dashboard:
     viewed = db.execute(
         select(Candidate, CandidateView.viewed_at)
         .join(CandidateView, CandidateView.candidate_id == Candidate.id)
-        .where(CandidateView.user_id == actor.user.id)
+        .where(CandidateView.user_id == actor.user.id, Candidate.merged_into_id.is_(None))
         .order_by(CandidateView.viewed_at.desc())
         .limit(_LIST_SIZE)
     )

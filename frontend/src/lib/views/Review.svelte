@@ -12,8 +12,8 @@
   import PositionForm from './PositionForm.svelte';
 
   /** Checks what was read from a resume, beside the original, before it is saved. */
-  interface Props { id: string }
-  const { id }: Props = $props();
+  interface Props { id: string; batch?: string | undefined }
+  const { id, batch }: Props = $props();
   type Person = Schemas['CandidateOut'];
   interface Row<Entry> { entry: Entry; keep: boolean; known: boolean }
 
@@ -64,8 +64,15 @@
     return () => clearInterval(timer);
   });
 
+  const back = $derived(batch ? `/import/${batch}` : '/new');
+  /** After one resume of a batch comes the next one that is ready, or the batch when all are done. */
+  const following = async () => {
+    const left = await api.get<Schemas['ImportItemPage']>(`/imports/${batch}/items?status=review`);
+    const row = left.items.find((item) => item.document_id && item.document_id !== id);
+    return row ? `/resume/${row.document_id}?batch=${batch}` : back;
+  };
   const again = () => attempt(async () => { await api.post(`/documents/${id}/retry`); choice = null; byHand = false; await load(); });
-  const remove = async () => { if (await attempt(() => api.delete(`/documents/${id}`), 'Resume removed.')) go('/new'); };
+  const remove = async () => { if (await attempt(() => api.delete(`/documents/${id}`), 'Resume removed.')) go(back); };
   const strip = <Entry extends { source?: unknown; doubts?: unknown }>({ source: _source, doubts: _doubts, ...values }: Entry) => values;
   const approve = (candidate: object) => api.post<Person>(`/documents/${id}/approve`, {
     candidate_id: person?.id ?? null,
@@ -121,10 +128,11 @@
   </section>
 {/snippet}
 
-{#if problem}<p class="error" role="alert">{problem}</p><a class="link" href="#/new">Back to resumes</a>{/if}
+{#if problem}<p class="error" role="alert">{problem}</p><a class="link" href="#{back}">Back to {batch ? 'the import' : 'resumes'}</a>{/if}
 {#if resume}
   {const one = $derived(resume)}
   <header class="mb-6">
+    {#if batch}<a class="link" href="#{back}">Back to the import</a>{/if}
     <h1>{draft ? 'Check what was found' : 'Resume'}</h1>
     <p class="text-muted wrap-anywhere">{one.filename}{one.page_count ? `, ${one.page_count} ${one.page_count === 1 ? 'page' : 'pages'}` : ''}{one.text_method === 'ocr' || one.text_method === 'mixed' ? ', scanned, so check spelling and numbers' : ''}</p>
   </header>
@@ -163,6 +171,13 @@
             <label class="tick"><input type="radio" name="who" checked={choice === 'new'} onchange={() => decide('new')} /><span>Someone new</span></label>
           </fieldset>
         {/if}
+        {#if one.similar.length}
+          <section class="panel">
+            <h2>Another resume like this is waiting</h2>
+            <p class="hint">Save the newest first. The others will then be offered to the same person.</p>
+            <ul class="rows mt-1">{#each one.similar as row (row.id)}<li class="flex flex-wrap items-center gap-x-3"><a class="link wrap-anywhere" href="#/resume/{row.id}{batch ? `?batch=${batch}` : ''}">{row.filename}</a><span class="chip">{row.reason}</span></li>{/each}</ul>
+          </section>
+        {/if}
         {#if draft.shortened}<p class="doubt" role="alert">This resume is very long, so only the first part was read. Add the rest by hand.</p>{/if}
         {#if ready}
           {#if draft.unused?.length}
@@ -173,7 +188,7 @@
             </details>
           {/if}
           {#key choice}
-            <CandidateForm {person} review={{ draft, save: approve, entries, cancel: '/new' }} />
+            <CandidateForm {person} review={{ draft, save: approve, entries, cancel: back, ...(batch ? { next: following } : {}) }} />
           {/key}
           <div class="flex flex-wrap items-center gap-x-6 border-t border-line pt-3">
             <button type="button" class="link" onclick={again}>Read it again</button>

@@ -28,4 +28,11 @@ browser ── /candidatus/          pages (frontend/dist)
 - **The address holds the search**, so Back, reload and bookmarks work.
 - **Resumes are read by a thread inside the app** (`worker.py`), with the line in PostgreSQL. No
   database connection is held while the AI works.
+- **Batches use the same line as single resumes**, which go first. One thread per resume that the
+  chosen AI may read at once (`parallel` in `config/ai.yml`); only the first adds spreadsheet rows, so
+  the same person is never added twice.
+- **Duplicates are found by shared keys** (`services/identity.py`), rebuilt with the search text. Near
+  copies share a MinHash fingerprint. The app only flags them; a person decides.
+- **A merge copies details and moves notes, contact and resumes.** The other record stays unchanged
+  and hidden, so nothing is lost and the merge can be undone.
 - **Its own database on the shared Postgres server**, with a login that can reach nothing else there.

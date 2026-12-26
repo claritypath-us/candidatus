@@ -10,7 +10,7 @@
   import { app, attempt, loadLists } from '../state.svelte';
 
   /** Adds a candidate by hand, edits one, or checks what was read from a resume (`review`). */
-  interface Review { draft: Schemas['ResumeDraft']; save: (values: object) => Promise<Schemas['CandidateOut']>; entries: Snippet; cancel: string }
+  interface Review { draft: Schemas['ResumeDraft']; save: (values: object) => Promise<Schemas['CandidateOut']>; entries: Snippet; cancel: string; next?: () => Promise<string> }
   interface Props { person?: Schemas['CandidateOut'] | undefined; review?: Review; onsaved?: (person: Schemas['CandidateOut']) => void }
   const { person, review, onsaved }: Props = $props();
 
@@ -40,7 +40,7 @@
       saved = true;
       onsaved?.(result);
       await loadLists(); // New tags and skills become suggestions.
-      go(`/candidate/${result.id}`);
+      go(review?.next ? await review.next() : `/candidate/${result.id}`);
     }, 'Saved.');
     busy = false;
   };

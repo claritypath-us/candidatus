@@ -1,5 +1,15 @@
 # Changes
 
+## 0.3.0 (2026-12-26)
+
+- Import many resumes at once: a ZIP, a folder or several files, with progress, pause, cancel, retry
+  and a summary. Checking goes from one resume to the next.
+- Import people from CSV or Excel, choosing where each column goes. Anyone who may already be here
+  waits for a decision.
+- Possible duplicates: a list of profiles that look like one person, and a warning when two waiting
+  resumes do. Merging two profiles, which can be undone.
+- Cloud AI providers read four resumes at a time.
+
 ## 0.2.0 (2026-12-26)
 
 - Resumes are now the main way to add candidates: upload, OCR, AI-filled profile, review beside the

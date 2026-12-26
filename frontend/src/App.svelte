@@ -3,10 +3,14 @@
   import { route } from './lib/route.svelte';
   import { app, leave, resume } from './lib/state.svelte';
   import Add from './lib/views/Add.svelte';
+  import Batch from './lib/views/Batch.svelte';
   import Candidate from './lib/views/Candidate.svelte';
   import CandidateForm from './lib/views/CandidateForm.svelte';
   import Candidates from './lib/views/Candidates.svelte';
   import Dashboard from './lib/views/Dashboard.svelte';
+  import Duplicates from './lib/views/Duplicates.svelte';
+  import ImportList from './lib/views/ImportList.svelte';
+  import Merge from './lib/views/Merge.svelte';
   import Password from './lib/views/Password.svelte';
   import Review from './lib/views/Review.svelte';
   import Settings from './lib/views/Settings.svelte';
@@ -14,7 +18,7 @@
 
   const NAV = [['', 'Dashboard'], ['candidates', 'Candidates'], ['settings', 'Settings']] as const;
   const parts = $derived(route().parts);
-  const section = $derived(['candidate', 'new', 'resume'].includes(parts[0] ?? '') ? 'candidates' : (parts[0] ?? ''));
+  const section = $derived(['candidate', 'new', 'resume', 'import', 'duplicates', 'merge'].includes(parts[0] ?? '') ? 'candidates' : (parts[0] ?? ''));
 
   onMount(resume);
 </script>
@@ -59,8 +63,12 @@
     <main id="main" tabindex="-1" class="min-w-0 flex-1 px-4 py-6 outline-none lg:px-0 lg:py-8">
       {#if parts[0] === 'candidates'}<Candidates />
       {:else if parts[0] === 'new' && parts[1] === 'by-hand'}<CandidateForm />
+      {:else if parts[0] === 'new' && parts[1] === 'list'}<ImportList />
+      {:else if parts[0] === 'import' && parts[1]}{#key parts[1]}<Batch id={parts[1]} />{/key}
+      {:else if parts[0] === 'duplicates'}<Duplicates />
+      {:else if parts[0] === 'merge' && parts[1]}{#key parts.join('/')}<Merge kept={parts[1]} other={parts[2]} />{/key}
       {:else if parts[0] === 'new'}{const target = $derived(route().query.get('for') ?? undefined)}{#key target}<Add {target} />{/key}
-      {:else if parts[0] === 'resume' && parts[1]}{#key parts[1]}<Review id={parts[1]} />{/key}
+      {:else if parts[0] === 'resume' && parts[1]}{#key parts[1]}<Review id={parts[1]} batch={route().query.get('batch') ?? undefined} />{/key}
       {:else if parts[0] === 'candidate' && parts[1]}{#key parts[1]}<Candidate id={parts[1]} screen={parts[2] ?? 'profile'} />{/key}
       {:else if parts[0] === 'settings'}<Settings />
       {:else}<Dashboard />{/if}

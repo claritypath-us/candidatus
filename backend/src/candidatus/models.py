@@ -5,6 +5,7 @@ from typing import Any, ClassVar
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     Computed,
     DateTime,
@@ -27,7 +28,10 @@ from candidatus.enums import (
     Direction,
     DocumentStatus,
     EmployeeBand,
+    IdentityKind,
+    ImportState,
     InteractionType,
+    ItemStatus,
     NoteType,
     Relationship,
     Relocation,
@@ -41,7 +45,8 @@ from candidatus.enums import (
 
 _CODES = (
     CareerStatus, ChangeSource, ContactKind, Direction, DocumentStatus, EmployeeBand,
-    InteractionType, NoteType, Relationship, Relocation, RevenueBand, Role, TermKind, TextMethod,
+    IdentityKind, ImportState, InteractionType, ItemStatus, NoteType, Relationship, Relocation,
+    RevenueBand, Role, TermKind, TextMethod,
     Verification, Visibility,
 )  # fmt: skip
 
@@ -61,7 +66,7 @@ class Base(DeclarativeBase):
     type_annotation_map: ClassVar[dict[Any, Any]] = {
         datetime: DateTime(timezone=True),
         str: Text(),
-        dict[str, Any]: JSONB(),
+        dict[str, Any]: JSONB(none_as_null=True),
         # Codes are plain text; Pydantic validates them on the way in.
         **{code: String(32) for code in _CODES},
     }
@@ -177,6 +182,11 @@ class Candidate(Base):
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
     last_verified_at: Mapped[datetime | None]
     archived_at: Mapped[datetime | None]
+    # Set when this turned out to be the same person as another record. The row stays as it was, so
+    # the merge can be undone, but lists and searches leave it out.
+    merged_into_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), index=True
+    )
 
     owner: Mapped[User | None] = relationship(foreign_keys=[owner_id])
     creator: Mapped[User | None] = relationship(foreign_keys=[created_by])
@@ -356,6 +366,10 @@ class Document(Base):
     target_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("candidates.id", ondelete="CASCADE"), index=True
     )
+    # The batch whose pause and cancel buttons apply to it.
+    import_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("imports.id", ondelete="SET NULL"), index=True
+    )
     filename: Mapped[str]
     mime_type: Mapped[str]
     file_size: Mapped[int]
@@ -393,6 +407,100 @@ class DocumentFile(Base):
         ForeignKey("documents.id", ondelete="CASCADE"), primary_key=True
     )
     content: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class ImportBatch(Base):
+    """Many resumes, or the rows of one spreadsheet, added together."""
+
+    __tablename__ = "imports"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    name: Mapped[str]
+    is_list: Mapped[bool] = mapped_column(default=False)
+    state: Mapped[ImportState]
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    author: Mapped[User] = relationship()
+
+
+class ImportItem(Base):
+    """One file or row of a batch. ``status`` is empty while its document tells the progress."""
+
+    __tablename__ = "import_items"
+    __table_args__ = (Index(None, "import_id", "position"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    import_id: Mapped[UUID] = mapped_column(ForeignKey("imports.id", ondelete="CASCADE"))
+    position: Mapped[int]
+    filename: Mapped[str]
+    status: Mapped[ItemStatus | None]
+    error: Mapped[str | None]
+    document_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    candidate_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("candidates.id", ondelete="SET NULL"), index=True
+    )
+    # A spreadsheet row, only until it is saved or skipped.
+    data: Mapped[dict[str, Any] | None]
+
+
+class IdentityKey(Base):
+    """Something that identifies the person in a profile or resume, such as an email address.
+
+    Two records with the same key are probably about one person. Text keys are fingerprints that
+    nearly identical resumes share.
+    """
+
+    __tablename__ = "identity_keys"
+    __table_args__ = (Index(None, "kind", "value"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    candidate_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), index=True
+    )
+    document_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[IdentityKind]
+    value: Mapped[str]
+
+
+class DifferentPeople(Base):
+    """Two candidates that someone has checked and found to be different people."""
+
+    __tablename__ = "different_people"
+
+    first_id: Mapped[UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), primary_key=True
+    )
+    second_id: Mapped[UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    decided_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    decided_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class CandidateMerge(Base):
+    """Two records joined into one, with what is needed to undo it."""
+
+    __tablename__ = "candidate_merges"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    kept_id: Mapped[UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), index=True
+    )
+    merged_id: Mapped[UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), index=True
+    )
+    record: Mapped[dict[str, Any]]
+    merged_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    merged_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    request_id: Mapped[str]
+    undone_at: Mapped[datetime | None]
+    undo_request_id: Mapped[str | None]
+    author: Mapped[User] = relationship()
+    merged: Mapped[Candidate] = relationship(foreign_keys=[merged_id])
 
 
 class AppSetting(Base):

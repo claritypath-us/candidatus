@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from candidatus.access import Actor, Permission
 from candidatus.enums import Role, Visibility
-from candidatus.errors import ForbiddenError, NotFoundError
+from candidatus.errors import ConflictError, ForbiddenError, NotFoundError
 from candidatus.models import AuditEntry, Candidate, Interaction, Note
 from candidatus.schemas import (
     ChangeOut,
@@ -18,16 +18,19 @@ from candidatus.schemas import (
     NoteIn,
     NoteOut,
 )
-from candidatus.services import audit
+from candidatus.services import audit, identity
 from candidatus.services.index import reindex
 
 _MAX_CHANGES = 500
 
 
 def _check_candidate(db: Session, candidate_id: UUID) -> None:
-    """Stop if the candidate does not exist."""
-    if db.get(Candidate, candidate_id) is None:
+    """Stop if the candidate does not exist, or is now part of another record."""
+    candidate = db.get(Candidate, candidate_id)
+    if candidate is None:
         raise NotFoundError("That candidate does not exist.")
+    if candidate.merged_into_id:
+        raise ConflictError("This profile was merged into another one. Reload to see it.")
 
 
 def _check_visibility(actor: Actor, visibility: Visibility) -> None:
@@ -191,7 +194,7 @@ def history(db: Session, actor: Actor, candidate_id: UUID) -> History:
     )
     query = (
         select(AuditEntry)
-        .where(AuditEntry.candidate_id == candidate_id)
+        .where(AuditEntry.candidate_id.in_(identity.family(db, candidate_id)))
         .options(joinedload(AuditEntry.user))
         .order_by(AuditEntry.at.desc())
         .limit(_MAX_CHANGES)

@@ -1,4 +1,4 @@
-"""Reading waiting resumes in the background, one at a time.
+"""Reading waiting resumes, and adding spreadsheet rows, in the background.
 
 The line is the ``documents`` table itself, so nothing is lost when the app restarts.
 """
@@ -12,19 +12,20 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
-from candidatus.config import get_settings
+from candidatus.config import get_ai_settings, get_settings
 from candidatus.db import get_engine
-from candidatus.enums import DocumentStatus
+from candidatus.enums import DocumentStatus, ImportState
 from candidatus.errors import AppError
-from candidatus.models import Document, DocumentFile
-from candidatus.services import ai, parsing, reading
+from candidatus.models import Document, DocumentFile, ImportBatch
+from candidatus.services import ai, identity, imports, parsing, reading
 
 log = logging.getLogger("candidatus")
 
 _PAUSE = 1.0
+_PAUSE_WHEN_SPARE = 5.0
 _PAUSE_AFTER_ERROR = 15.0
 _IN_PROGRESS = (DocumentStatus.READING, DocumentStatus.PARSING)
 _CRASHED = "Reading this file stopped the reader several times. You can still fill it in by hand."
@@ -41,13 +42,20 @@ def _requeue_interrupted() -> None:
 
 
 def _claim() -> tuple[UUID, datetime] | None:
-    """Take the oldest waiting resume, giving up on ones that keep crashing the app."""
+    """Take the next waiting resume, giving up on ones that keep crashing the app.
+
+    Someone is waiting for a single upload, so those go before batches.
+    """
     limit = get_settings().resumes.max_attempts
+    paused = select(ImportBatch.id).where(ImportBatch.state == ImportState.PAUSED)
     with Session(get_engine()) as db, db.begin():
         document = db.scalar(
             select(Document)
-            .where(Document.status == DocumentStatus.QUEUED)
-            .order_by(Document.uploaded_at)
+            .where(
+                Document.status == DocumentStatus.QUEUED,
+                or_(Document.import_id.is_(None), Document.import_id.not_in(paused)),
+            )
+            .order_by(Document.import_id.is_not(None), Document.uploaded_at, Document.id)
             .limit(1)
             .with_for_update(skip_locked=True)
         )
@@ -63,7 +71,12 @@ def _claim() -> tuple[UUID, datetime] | None:
         return document.id, now
 
 
-def _save(document_id: UUID, claimed_at: datetime, **values: Any) -> bool:  # noqa: ANN401
+def _save(
+    document_id: UUID,
+    claimed_at: datetime,
+    keys: set[identity.Key] | None = None,
+    **values: Any,  # noqa: ANN401
+) -> bool:
     """Store progress, unless the resume was removed or claimed again in the meantime."""
     with Session(get_engine()) as db, db.begin():
         saved = db.scalar(
@@ -76,6 +89,8 @@ def _save(document_id: UUID, claimed_at: datetime, **values: Any) -> bool:  # no
             .values(**values)
             .returning(Document.id)
         )
+        if saved and keys is not None:
+            identity.save_document(db, document_id, keys)
         return saved is not None
 
 
@@ -114,6 +129,7 @@ def _process(document_id: UUID, claimed_at: datetime) -> None:
         kept = _save(
             document_id,
             claimed_at,
+            keys=identity.text_keys(text),
             text=text,
             text_method=result.method,
             page_count=len(result.pages),
@@ -131,6 +147,7 @@ def _process(document_id: UUID, claimed_at: datetime) -> None:
     _save(
         document_id,
         claimed_at,
+        keys=identity.text_keys(text or "") | identity.draft_keys(parsed.draft.candidate),
         status=DocumentStatus.REVIEW,
         draft=parsed.draft.model_dump(mode="json"),
         model=parsed.model,
@@ -141,15 +158,28 @@ def _process(document_id: UUID, claimed_at: datetime) -> None:
     log.info("resume %s read in %.0fs", document_id, parsed.milliseconds / 1000)
 
 
-def _loop(stop: threading.Event) -> None:
-    """Keep reading until told to stop. A database outage only pauses it."""
-    ready = False
+def _wanted() -> int:
+    """Say how many resumes the chosen AI may read at the same time."""
+    with Session(get_engine()) as db:
+        return get_ai_settings().providers[ai.chosen(db).provider].parallel
+
+
+def _loop(stop: threading.Event, ready: threading.Event, place: int) -> None:
+    """Keep reading until told to stop. A database outage only pauses it.
+
+    Only the first thread adds spreadsheet rows: each row must see the ones before it, or the same
+    person could be added twice.
+    """
     while not stop.is_set():
         try:
-            if not ready:
+            if place == 0 and not ready.is_set():
                 _requeue_interrupted()
-                ready = True
-            pause = 0.0 if run_one() else _PAUSE
+                ready.set()
+            if not ready.is_set() or (place and place >= _wanted()):
+                pause = _PAUSE_WHEN_SPARE
+            else:
+                rows = place == 0 and imports.add_waiting_rows()
+                pause = 0.0 if run_one() or rows else _PAUSE
         except Exception:
             log.exception("the resume reader will try again shortly")
             pause = _PAUSE_AFTER_ERROR
@@ -166,8 +196,12 @@ def running() -> Iterator[None]:
     if not get_settings().resumes.worker:
         yield
         return
-    stop = threading.Event()
-    threading.Thread(target=_loop, args=(stop,), name="resume-reader", daemon=True).start()
+    stop, ready = threading.Event(), threading.Event()
+    most = max(provider.parallel for provider in get_ai_settings().providers.values())
+    for place in range(most):
+        threading.Thread(
+            target=_loop, args=(stop, ready, place), name=f"resume-reader-{place}", daemon=True
+        ).start()
     try:
         yield
     finally:

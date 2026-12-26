@@ -33,5 +33,9 @@ resumes:
   max_megabytes: 15
   max_pages: 30
   max_attempts: 3             # stop retrying a file that keeps crashing the reader
+imports:
+  max_zip_megabytes: 500
+  max_files: 2000             # per ZIP archive
+  max_rows: 5000              # per spreadsheet
 logging:
   level: INFO

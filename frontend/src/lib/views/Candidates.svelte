@@ -71,7 +71,7 @@
 
 <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
   <h1>Candidates</h1>
-  {#if can('edit')}<a href="#/new" class="btn">Add candidates</a>{/if}
+  {#if can('edit')}<div class="flex flex-wrap gap-3"><a href="#/duplicates" class="btn-quiet">Find duplicates</a><a href="#/new" class="btn">Add candidates</a></div>{/if}
 </div>
 
 <div class="mb-2 flex flex-wrap gap-3">

@@ -5,7 +5,8 @@ met in one place, with their career, your notes and your contact history, and fi
 later.
 
 Upload a resume and the profile is filled in for you to check. The app also covers notes, history,
-search and export. Bulk import, meaning-based search and search assignments come next; see
+search and export. Old resumes come in by ZIP, people by spreadsheet, and duplicates can be merged.
+Meaning-based search and search assignments come next; see
 [STATUS.md](STATUS.md).
 
 ## Start it

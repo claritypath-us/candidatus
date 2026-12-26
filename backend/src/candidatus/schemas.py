@@ -22,7 +22,10 @@ from candidatus.enums import (
     Direction,
     DocumentStatus,
     EmployeeBand,
+    ImportState,
     InteractionType,
+    ItemStatus,
+    ListField,
     NoteType,
     Relationship,
     Relocation,
@@ -360,6 +363,16 @@ class CandidatePage(BaseModel):
     page_size: int
 
 
+class MergeOut(BaseModel):
+    """Another record of the same person that was merged into this one."""
+
+    id: UUID
+    name: str
+    merged_at: datetime
+    merged_by: str
+    can_undo: bool = Field(description="Only the latest merge can be undone.")
+
+
 class CandidateOut(Out):
     """A complete candidate profile."""
 
@@ -393,6 +406,7 @@ class CandidateOut(Out):
     terms: list[TermOut]
     tags: list[TagOut]
     last_contact_on: date | None
+    merges: list[MergeOut] = Field(description="Records merged into this one, latest first.")
 
 
 class NoteIn(In):
@@ -551,6 +565,14 @@ class Match(BaseModel):
     reason: str
 
 
+class SimilarResume(BaseModel):
+    """Another waiting resume that may be about the same person."""
+
+    id: UUID
+    filename: str
+    reason: str
+
+
 class DocumentDetail(DocumentOut):
     """A resume with everything needed to review it."""
 
@@ -558,6 +580,7 @@ class DocumentDetail(DocumentOut):
     text: str | None
     draft: ResumeDraft | None
     matches: list[Match]
+    similar: list[SimilarResume]
 
 
 class Reader(BaseModel):
@@ -574,6 +597,132 @@ class ResumeQueue(BaseModel):
     reader: Reader
     max_megabytes: int
     items: list[DocumentOut]
+
+
+# --- Batches and duplicates ---------------------------------------------------
+
+
+class ImportCreate(In):
+    """Start a batch of resumes."""
+
+    name: Line
+
+
+class ImportOut(BaseModel):
+    """A batch and how far it is."""
+
+    id: UUID
+    name: str
+    is_list: bool = Field(description="True for the rows of a spreadsheet.")
+    state: ImportState
+    created_at: datetime
+    created_by: str
+    total: int
+    counts: dict[ItemStatus, int] = Field(description="How many have each status, if any.")
+    possible_duplicates: int = Field(
+        description="Waiting for a check, and maybe about someone who is already here."
+    )
+
+
+class FilesAdded(BaseModel):
+    """What an upload added to a batch."""
+
+    added: int
+    duplicates: int
+    refused: int
+
+
+class ImportItemOut(BaseModel):
+    """One file or row of a batch."""
+
+    id: UUID
+    name: str = Field(description="File name with its folder, or the row number.")
+    person: str | None
+    detail: str | None = Field(description="Title and employer in a spreadsheet row.")
+    status: ItemStatus
+    error: str | None
+    document_id: UUID | None
+    candidate_id: UUID | None
+    matches: list[Match]
+    similar: list[SimilarResume]
+
+
+class ImportItemPage(BaseModel):
+    """One page of a batch."""
+
+    items: list[ImportItemOut]
+    total: int
+    page: int
+    page_size: int
+
+
+class RowDecision(In):
+    """Save a spreadsheet row that may be about someone who is already here."""
+
+    candidate_id: UUID | None = Field(
+        default=None, description="Fill gaps on this profile; leave out to add a new candidate."
+    )
+
+
+class ListColumn(BaseModel):
+    """A spreadsheet column, and the best guess of where it goes."""
+
+    name: str
+    samples: list[str]
+    field: ListField
+
+
+class ListPreview(BaseModel):
+    """What a spreadsheet holds, before anything is saved."""
+
+    sheet: str | None = Field(description="The sheet that is read; other sheets are ignored.")
+    sheets: int
+    rows: int
+    columns: list[ListColumn]
+
+
+class DuplicatePair(BaseModel):
+    """Two candidates who may be one person."""
+
+    first: Match
+    second: Match
+    reason: str
+
+
+class DuplicatePage(BaseModel):
+    """One page of possible duplicates."""
+
+    items: list[DuplicatePair]
+    total: int
+    page: int
+    page_size: int
+
+
+class DifferentPeopleIn(In):
+    """Two candidates that turned out to be different people."""
+
+    first_id: UUID
+    second_id: UUID
+
+
+MergeField = Literal[
+    "first_name", "middle_name", "last_name", "preferred_name", "suffix", "current_title",
+    "current_employer", "career_status", "location_city", "location_state", "location_country",
+    "preferred_location", "relocation", "relationship_status", "profile_summary", "source",
+    "owner_id",
+]  # fmt: skip
+
+
+class MergeIn(In):
+    """Merge another candidate into this one."""
+
+    candidate_id: UUID = Field(description="The record to merge into this one.")
+    take: list[MergeField] = Field(
+        default=[], description="Where both have a value, use the other record's for these."
+    )
+
+
+# --- AI ------------------------------------------------------------------------
 
 
 class AiProviderOut(BaseModel):

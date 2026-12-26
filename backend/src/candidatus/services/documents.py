@@ -6,39 +6,31 @@ from datetime import UTC, datetime
 from pathlib import PurePath
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, delete, or_, select
+from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from candidatus.access import Actor, Permission
 from candidatus.config import get_settings
-from candidatus.enums import ChangeSource, ContactKind, DocumentStatus
+from candidatus.enums import ChangeSource, DocumentStatus
 from candidatus.errors import AppError, ConflictError, NotFoundError
-from candidatus.models import Candidate, Contact, Document, DocumentFile
+from candidatus.models import Document, DocumentFile
 from candidatus.schemas import (
     CandidateCreate,
     DocumentDetail,
     DocumentOut,
     EducationIn,
-    Match,
     PositionIn,
     ResumeApproval,
     ResumeDraft,
     ResumeQueue,
     Uploaded,
 )
-from candidatus.services import ai, audit, candidates, reading
+from candidatus.services import ai, audit, candidates, identity, reading
 from candidatus.services.index import reindex
-from candidatus.text import normalize, normalize_contact
 
 _MAX_NAME = 200
-_MAX_MATCHES = 5
 _BUSY = {DocumentStatus.QUEUED, DocumentStatus.READING, DocumentStatus.PARSING}
-_SAME = {
-    ContactKind.EMAIL: "Same email",
-    ContactKind.PHONE: "Same phone",
-    ContactKind.LINKEDIN: "Same LinkedIn profile",
-}
 
 
 def upload(
@@ -60,13 +52,42 @@ def upload(
         AppError: If the file is empty, too large or not a kind that can be read.
     """
     actor.require(Permission.EDIT)
+    if target_id:
+        candidates.get(db, target_id)
+    document, duplicate = store(db, actor, filename, content, target_id=target_id)
+    return Uploaded(document=DocumentOut.model_validate(document), duplicate=duplicate)
+
+
+def store(
+    db: Session,
+    actor: Actor,
+    filename: str,
+    content: bytes,
+    *,
+    target_id: UUID | None = None,
+    import_id: UUID | None = None,
+) -> tuple[Document, bool]:
+    """Check and store one file, unless an exact copy is already here.
+
+    Args:
+        db: The current transaction.
+        actor: The signed-in person.
+        filename: Its original name.
+        content: The whole file.
+        target_id: The candidate whose profile it was added from, if any.
+        import_id: The batch it belongs to, if any.
+
+    Returns:
+        The document, and whether it was already here.
+
+    Raises:
+        AppError: If the file is empty, too large or not a kind that can be read.
+    """
     limit = get_settings().resumes.max_megabytes
     if not content:
         raise AppError("This file is empty.")
     if len(content) > limit * 1024 * 1024:
         raise AppError(f"This file is larger than {limit} MB.")
-    if target_id and db.get(Candidate, target_id) is None:
-        raise NotFoundError("That candidate does not exist.")
     # Browsers send only a name, but nothing stops other programs from sending a path.
     name = PurePath(filename.replace("\\", "/")).name
     name = "".join(char for char in name if char.isprintable())[-_MAX_NAME:] or "resume"
@@ -76,6 +97,7 @@ def upload(
         "file_size": len(content),
         "sha256": hashlib.sha256(content).hexdigest(),
         "target_id": target_id,
+        "import_id": import_id,
         "uploaded_by": actor.user.id,
         "status": DocumentStatus.QUEUED,
         "attempts": 0,
@@ -88,13 +110,13 @@ def upload(
     )
     if new_id is None:
         same = db.scalars(select(Document).where(Document.sha256 == values["sha256"])).one()
-        return Uploaded(document=DocumentOut.model_validate(same), duplicate=True)
+        return same, True
     db.add(DocumentFile(document_id=new_id, content=content))
     # The file name can hold a person's name, so it is logged only once it belongs to a
     # candidate, where erasing them clears it.
     audit.record(db, actor, "uploaded", "document", entity_id=new_id)
     db.flush()
-    return Uploaded(document=DocumentOut.model_validate(_get(db, actor, new_id)), duplicate=False)
+    return db.get_one(Document, new_id), False
 
 
 def _get(db: Session, actor: Actor, document_id: UUID, *, lock: bool = False) -> Document:
@@ -106,7 +128,9 @@ def _get(db: Session, actor: Actor, document_id: UUID, *, lock: bool = False) ->
 
 
 def queue(db: Session, actor: Actor) -> ResumeQueue:
-    """List the resumes that are not on a candidate's record yet, newest first.
+    """List single resumes that are not on a candidate's record yet, newest first.
+
+    Resumes in a batch are listed with their batch instead.
 
     Args:
         db: The current transaction.
@@ -118,7 +142,7 @@ def queue(db: Session, actor: Actor) -> ResumeQueue:
     actor.require(Permission.EDIT)
     rows = db.scalars(
         select(Document)
-        .where(Document.status != DocumentStatus.DONE)
+        .where(Document.status != DocumentStatus.DONE, Document.import_id.is_(None))
         .order_by(Document.uploaded_at.desc())
     )
     return ResumeQueue(
@@ -160,61 +184,15 @@ def detail(db: Session, actor: Actor, document_id: UUID) -> DocumentDetail:
     document = _get(db, actor, document_id)
     draft = ResumeDraft.model_validate(document.draft) if document.draft else None
     waiting = document.status in {DocumentStatus.REVIEW, DocumentStatus.FAILED}
+    matches, similar = identity.of_document(db, document_id) if waiting else ([], [])
     return DocumentDetail(
         **DocumentOut.model_validate(document).model_dump(),
         target_id=document.target_id,
         text=document.text,
         draft=draft,
-        matches=_matches(db, draft) if draft and waiting else [],
+        matches=matches,
+        similar=similar,
     )
-
-
-def _matches(db: Session, draft: ResumeDraft) -> list[Match]:
-    """Find people with the same contact details or name."""
-    person = draft.candidate
-    keys = [
-        and_(Contact.kind == item.kind, Contact.normalized_value == normalized)
-        for item in person.contacts
-        if item.kind in _SAME and (normalized := normalize_contact(item.kind, item.value))
-    ]
-    found: dict[UUID, Match] = {}
-
-    def add(candidate: Candidate, reason: str) -> None:
-        """Remember a person once, with the strongest reason."""
-        found.setdefault(
-            candidate.id,
-            Match(
-                id=candidate.id,
-                display_name=candidate.display_name,
-                current_title=candidate.current_title,
-                current_employer=candidate.current_employer,
-                reason=reason,
-            ),
-        )
-
-    if keys:
-        rows = db.execute(
-            select(Candidate, Contact.kind)
-            .join(Contact, Contact.candidate_id == Candidate.id)
-            .where(or_(*keys))
-            .order_by(Contact.kind, Candidate.created_at)
-        )
-        for candidate, kind in rows:
-            add(candidate, _SAME[ContactKind(kind)])
-    if person.last_name and (person.first_name or person.preferred_name):
-        last = normalize(person.last_name)
-        firsts = {normalize(name) for name in (person.first_name, person.preferred_name) if name}
-        names: list[ColumnElement[bool]] = [
-            and_(
-                Candidate.normalized_name.startswith(f"{first} ", autoescape=True),
-                Candidate.normalized_name.endswith(f" {last}", autoescape=True),
-            )
-            for first in sorted(firsts)
-        ]
-        query = select(Candidate).where(or_(*names)).order_by(Candidate.created_at)
-        for candidate in db.scalars(query.limit(_MAX_MATCHES)):
-            add(candidate, "Same name")
-    return list(found.values())[:_MAX_MATCHES]
 
 
 def file(db: Session, actor: Actor, document_id: UUID) -> tuple[Document, bytes]:
@@ -270,6 +248,8 @@ def retry(db: Session, actor: Actor, document_id: UUID) -> None:
     if document.status not in {DocumentStatus.REVIEW, DocumentStatus.FAILED}:
         raise ConflictError("This resume is being read, or has already been approved.")
     document.status = DocumentStatus.QUEUED
+    # Someone is waiting for this one, so it no longer pauses or queues with its batch.
+    document.import_id = None
     document.error = None
     document.attempts = 0
 
@@ -313,6 +293,7 @@ def approve(db: Session, actor: Actor, document_id: UUID, data: ResumeApproval) 
     document.error = None
     document.reviewed_by = actor.user.id
     document.reviewed_at = datetime.now(UTC)
+    identity.approve_document(db, document_id)
     audit.record(
         db, reader, "added", "document",
         entity_id=document.id, candidate_id=candidate_id,

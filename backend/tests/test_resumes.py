@@ -4,6 +4,7 @@ import httpx
 import pytest
 import samples
 from pydantic import SecretStr
+from samples import approval
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -16,65 +17,6 @@ from candidatus.models import AuditEntry, Document, DocumentFile
 from candidatus.services import ai
 
 TEXT = samples.TEXT.encode()
-
-
-@pytest.fixture
-def model(monkeypatch):
-    """Stand in for the AI model: queue answers, and see what was asked."""
-
-    class Model:
-        def __init__(self):
-            self.answers, self.asked = [], []
-
-        def ask(self, choice, system, content, schema):
-            self.asked.append(
-                {"choice": choice, "system": system, "content": content, "schema": schema}
-            )
-            reply = self.answers.pop(0) if self.answers else samples.answer_json()
-            if isinstance(reply, Exception):
-                raise reply
-            return ai.Answer(reply, 900, 600, 1000)
-
-    stand_in = Model()
-    monkeypatch.setattr(ai, "ask", stand_in.ask)
-    return stand_in
-
-
-@pytest.fixture
-def upload(admin):
-    def make(content=TEXT, name="Jane Roe.txt", client=admin, **form):
-        reply = client.post("/documents", files={"file": (name, content)}, data=form)
-        assert reply.status_code == 201, reply.text
-        return reply.json()
-
-    return make
-
-
-@pytest.fixture
-def scan(admin, upload, model):
-    """Upload a resume, read it, and return it ready for review."""
-
-    def make(*args, **kwargs):
-        document = upload(*args, **kwargs)["document"]
-        assert worker.run_one()
-        return admin.get(f"/documents/{document['id']}").json()
-
-    return make
-
-
-def approval(document, **changes):
-    """What the review page sends when nothing is corrected."""
-    draft = document["draft"]
-
-    def entry(row):
-        return {key: value for key, value in row.items() if key not in {"source", "doubts"}}
-
-    return {
-        "candidate": {key: value for key, value in draft["candidate"].items() if key != "owner_id"},
-        "positions": [entry(row) for row in draft["positions"]],
-        "education": [entry(row) for row in draft["education"]],
-        **changes,
-    }
 
 
 def test_from_resume_to_candidate(admin, scan, model, find, term):

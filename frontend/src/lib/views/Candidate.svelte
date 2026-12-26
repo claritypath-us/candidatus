@@ -4,7 +4,7 @@
   import { day, partial, period } from '../format';
   import { career, contact, employees, options, relationship, relocation, revenue, term as termNames } from '../labels';
   import Confirm from '../parts/Confirm.svelte';
-  import { go } from '../route.svelte';
+  import { go, refine } from '../route.svelte';
   import { app, attempt, can } from '../state.svelte';
   import CandidateForm from './CandidateForm.svelte';
   import EducationForm from './EducationForm.svelte';
@@ -22,10 +22,10 @@
   let resumes = $state.raw<Schemas['DocumentOut'][]>([]);
   let problem = $state('');
   let form = $state<{ kind: 'job'; row?: Job } | { kind: 'school'; row?: School } | null>(null);
-  let asking = $state<'archive' | 'erase' | { path: string; name: string } | { resume: string; name: string } | null>(null);
+  let asking = $state<'archive' | 'erase' | { path: string; name: string } | { resume: string; name: string } | { merge: string; name: string } | null>(null);
 
   const load = async () => {
-    try { [person, resumes] = await Promise.all([api.get<Person>(`/candidates/${id}`), api.get<Schemas['DocumentOut'][]>(`/candidates/${id}/documents`)]); }
+    try { [person, resumes] = await Promise.all([api.get<Person>(`/candidates/${id}`), api.get<Schemas['DocumentOut'][]>(`/candidates/${id}/documents`)]); if (person.id !== id) refine(`/candidate/${person.id}`); }
     catch (error) { problem = message(error); }
   };
   onMount(load);
@@ -48,6 +48,7 @@
     const ok = wanted === 'archive' ? await act('archive', 'Archived. The record is still complete and searchable.')
       : wanted === 'erase' ? await attempt(() => api.delete(`/candidates/${id}`), 'Permanently deleted.')
       : wanted && 'resume' in wanted ? await attempt(async () => { await api.delete(`/documents/${wanted.resume}`); await load(); }, 'Resume removed.')
+      : wanted && 'merge' in wanted ? await attempt(async () => { await api.post(`/merges/${wanted.merge}/undo`); await load(); }, `${wanted.name} is a separate profile again.`)
       : wanted ? await attempt(async () => { person = await api.delete<Person>(wanted.path); }, 'Removed.') : false;
     if (!ok) return;
     asking = null;
@@ -171,8 +172,17 @@
               {#if value}<div><dt class="hint">{label}</dt><dd class="wrap-anywhere">{value}</dd></div>{/if}
             {/each}
           </dl>
+          {#if one.merges.length}
+            <h3 class="mt-4">Merged into this profile</h3>
+            <ul class="rows">
+              {#each one.merges as row (row.id)}
+                <li class="py-2"><p>{row.name}</p><p class="hint">{day(row.merged_at)} by {row.merged_by}</p>{#if row.can_undo && can('archive')}<button type="button" class="link" aria-label="Undo merging {row.name}" onclick={() => (asking = { merge: row.id, name: row.name })}>Undo</button>{/if}</li>
+              {/each}
+            </ul>
+          {/if}
           <div class="mt-4 flex flex-col items-start gap-2">
             {#if can('edit')}<button type="button" class="btn-quiet" onclick={() => act('verify', 'Marked as checked today.')}>Mark as checked today</button>{/if}
+            {#if can('archive')}<a class="btn-quiet" href="#/merge/{id}">Merge with another profile</a>{/if}
             {#if can('archive')}<button type="button" class="btn-quiet" onclick={() => (one.archived_at ? void act('restore', 'Restored.') : (asking = 'archive'))}>{one.archived_at ? 'Restore from archive' : 'Archive'}</button>{/if}
             {#if can('delete')}<button type="button" class="link text-alert!" onclick={() => (asking = 'erase')}>Delete permanently</button>{/if}
           </div>
@@ -187,4 +197,5 @@
 {#if asking === 'archive'}<Confirm title="Archive this candidate?" text="The record stays complete and still appears in searches. You can restore it at any time." action="Archive" onyes={yes} onclose={() => (asking = null)} />
 {:else if asking === 'erase'}<Confirm title="Delete permanently?" text="This removes the profile, jobs, notes and history for good. Use it only when someone asks for their data to be deleted; otherwise archive." phrase={person?.display_name ?? ''} action="Delete permanently" onyes={yes} onclose={() => (asking = null)} />
 {:else if asking && 'resume' in asking}<Confirm title="Remove this resume?" text="{asking.name} will be deleted for good. The details already on the profile stay." action="Remove" onyes={yes} onclose={() => (asking = null)} />
+{:else if asking && 'merge' in asking}<Confirm title="Undo this merge?" text="{asking.name} becomes a separate profile again, with the notes, contact and resumes it brought. Anything you added since then stays here." action="Undo merge" onyes={yes} onclose={() => (asking = null)} />
 {:else if asking}<Confirm title="Remove this entry?" text="{asking.name} will be removed from the profile. The history keeps a copy." action="Remove" onyes={yes} onclose={() => (asking = null)} />{/if}

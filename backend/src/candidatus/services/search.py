@@ -207,6 +207,7 @@ def build(db: Session, actor: Actor, filters: CandidateFilters) -> Select[Candid
         A sorted query for candidates.
     """
     conditions = [
+        Candidate.merged_into_id.is_(None),
         *_text_conditions(filters),
         *_date_conditions(filters),
         *_term_conditions(db, filters.term),

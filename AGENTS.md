@@ -19,6 +19,8 @@ Progress: `STATUS.md`; update it with every milestone.
   call `reindex`. Never put note text in the audit log.
 - Adding a candidate starts with a resume; typing by hand is the fallback. AI output is a draft: only
   `documents.approve` may save it, after a person has checked it. Never log resume text or file names.
+- Never join or drop records that look alike: flag them and let a person decide. Every candidate list
+  must leave out records with `merged_into_id`.
 - Header on every screen: app logo (`brand/`) top left, ClarityPath logo top right, linking to
   claritypath.us.
 - Restricted notes must stay hidden from roles without `restricted_notes` in every path: lists,

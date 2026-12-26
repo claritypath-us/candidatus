@@ -11,7 +11,7 @@ from fastapi.responses import StreamingResponse
 from candidatus import schemas
 from candidatus.deps import Db, Me
 from candidatus.models import Education, Position
-from candidatus.services import candidates, dashboard, export, notes, search
+from candidatus.services import candidates, dashboard, export, identity, merging, notes, search
 
 router = APIRouter(tags=["Candidates"])
 
@@ -63,8 +63,9 @@ def export_candidates(db: Db, actor: Me, data: schemas.ExportRequest) -> Streami
 @router.get("/candidates/{candidate_id}")
 def get_candidate(db: Db, actor: Me, candidate_id: UUID) -> schemas.CandidateOut:
     """Read a complete profile."""
-    result = candidates.profile(db, candidate_id)
-    candidates.note_view(db, actor, candidate_id)
+    # An old link to a merged record shows the record it is part of now.
+    result = candidates.profile(db, identity.resolve(db, candidate_id))
+    candidates.note_view(db, actor, result.id)
     return result
 
 
@@ -102,6 +103,35 @@ def verify_candidate(db: Db, actor: Me, candidate_id: UUID) -> schemas.Candidate
     """Record that you have just checked this profile."""
     candidates.mark_verified(db, actor, candidate_id)
     return candidates.profile(db, candidate_id)
+
+
+@router.get("/duplicates")
+def list_duplicates(
+    db: Db, actor: Me, page: Annotated[int, Query(ge=1, le=100_000)] = 1
+) -> schemas.DuplicatePage:
+    """Pairs of candidates who may be one person, the most likely first."""
+    return identity.duplicates(db, actor, page)
+
+
+@router.post("/duplicates/different", status_code=204)
+def mark_different(db: Db, actor: Me, data: schemas.DifferentPeopleIn) -> None:
+    """Record that two candidates are different people, so they are not listed again."""
+    identity.mark_different(db, actor, data.first_id, data.second_id)
+
+
+@router.post("/candidates/{candidate_id}/merge")
+def merge_candidate(
+    db: Db, actor: Me, candidate_id: UUID, data: schemas.MergeIn
+) -> schemas.CandidateOut:
+    """Merge another record into this one, which keeps its id. It can be undone."""
+    merging.merge(db, actor, candidate_id, data.candidate_id, set(data.take))
+    return candidates.profile(db, candidate_id)
+
+
+@router.post("/merges/{merge_id}/undo")
+def undo_merge(db: Db, actor: Me, merge_id: UUID) -> schemas.CandidateOut:
+    """Separate two records again. Returns the one that was merged."""
+    return candidates.profile(db, merging.undo(db, actor, merge_id))
 
 
 @router.post("/candidates/{candidate_id}/positions", status_code=201)

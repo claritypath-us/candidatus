@@ -2,6 +2,7 @@
   import { api, message, type Schemas } from '../api';
   import { moment } from '../format';
   import { busy, progress } from '../labels';
+  import { active, standing } from '../imports';
   import Confirm from '../parts/Confirm.svelte';
   import Drop from '../parts/Drop.svelte';
   import { attempt } from '../state.svelte';
@@ -11,18 +12,19 @@
   const { target }: Props = $props();
 
   let queue = $state.raw<Schemas['ResumeQueue'] | null>(null);
+  let batches = $state.raw<Schemas['ImportOut'][]>([]);
   let person = $state.raw<Schemas['CandidateOut'] | null>(null);
   let problem = $state('');
   let removing = $state<Schemas['DocumentOut'] | null>(null);
 
   const load = async () => {
-    try { queue = await api.get<Schemas['ResumeQueue']>('/documents'); problem = ''; }
+    try { [queue, batches] = await Promise.all([api.get<Schemas['ResumeQueue']>('/documents'), api.get<Schemas['ImportOut'][]>('/imports')]); problem = ''; }
     catch (error) { problem = message(error); }
   };
   $effect(() => {
     void load();
     if (target) api.get<Schemas['CandidateOut']>(`/candidates/${target}`).then((found) => (person = found), (error) => (problem = message(error)));
-    const timer = setInterval(() => { if (!document.hidden && queue?.items.some((row) => busy(row.status))) void load(); }, 3000);
+    const timer = setInterval(() => { if (!document.hidden && (queue?.items.some((row) => busy(row.status)) || batches.some(active))) void load(); }, 3000);
     return () => clearInterval(timer);
   });
   const remove = async () => {
@@ -44,7 +46,7 @@
       {#if queue.reader.cloud}<strong class="text-alert">Resume text is sent to {queue.reader.provider}</strong> to be read by {queue.reader.model}.
       {:else}Read on your own server by {queue.reader.model}. Nothing is sent anywhere else.{/if}
     </p>
-    {#if !target}<p>No resume? <a class="link" href="#/new/by-hand">Enter a candidate by hand</a></p>{/if}
+    {#if !target}<p class="flex flex-wrap items-center gap-x-6"><a class="link" href="#/new/list">Import a spreadsheet</a><a class="link" href="#/new/by-hand">Enter a candidate by hand</a></p>{/if}
 
     {#if queue.items.length}
       <section class="panel">
@@ -58,6 +60,19 @@
               </div>
               <a class={row.status === 'review' ? 'btn' : 'btn-quiet'} href="#/resume/{row.id}" aria-label="{row.status === 'review' ? 'Review' : 'Open'} {row.filename}">{row.status === 'review' ? 'Review' : 'Open'}</a>
               <button type="button" class="link" aria-label="Remove {row.filename}" onclick={() => (removing = row)}>Remove</button>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+    {#if batches.length && !target}
+      <section class="panel">
+        <h2 class="mb-1">Imports</h2>
+        <ul class="rows">
+          {#each batches as batch (batch.id)}
+            <li class="relative py-3">
+              <a class="font-medium wrap-anywhere after:absolute after:inset-0 hover:underline" href="#/import/{batch.id}">{batch.name}</a>
+              <p class="hint">{standing(batch)}, {moment(batch.created_at)} by {batch.created_by}</p>
             </li>
           {/each}
         </ul>

@@ -70,6 +70,28 @@ export async function uploadResume(file: File, candidate?: string): Promise<Sche
   return api.post<Schemas['Uploaded']>('/documents', form);
 }
 
+/** Adds a resume or a ZIP archive to a batch. A file from a folder keeps the folder in its name. */
+export async function uploadToBatch(file: File, batch: string): Promise<Schemas['FilesAdded']> {
+  const form = new FormData();
+  form.append('file', file, file.webkitRelativePath || file.name);
+  return api.post<Schemas['FilesAdded']>(`/imports/${batch}/files`, form);
+}
+
+/** Shows what a spreadsheet holds, without saving anything. */
+export async function previewList(file: File): Promise<Schemas['ListPreview']> {
+  const form = new FormData();
+  form.append('file', file);
+  return api.post<Schemas['ListPreview']>('/imports/lists/preview', form);
+}
+
+/** Adds the people in a spreadsheet. `fields` says where each column goes. */
+export async function importList(file: File, fields: Schemas['ListField'][]): Promise<Schemas['ImportOut']> {
+  const form = new FormData();
+  form.append('file', file);
+  for (const field of fields) form.append('fields', field);
+  return api.post<Schemas['ImportOut']>('/imports/lists', form);
+}
+
 /** The address of an original resume, or of a picture of one of its PDF pages. */
 export function documentFile(id: string, page?: number): string {
   return `${BASE}/documents/${id}/${page ? `pages/${page}` : 'file'}`;

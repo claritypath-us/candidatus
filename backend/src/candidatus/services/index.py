@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, cast, func, literal_column, select
+from sqlalchemy import ColumnElement, cast, delete, func, literal_column, select
 from sqlalchemy.dialects.postgresql import REGCONFIG, insert
 from sqlalchemy.orm import Session, selectinload
 
@@ -18,6 +18,7 @@ from candidatus.models import (
     Note,
     Term,
 )
+from candidatus.services import identity
 from candidatus.text import fold
 
 _BATCH = 200
@@ -59,6 +60,11 @@ def _reindex_batch(db: Session, ids: list[UUID]) -> None:
         )
         .execution_options(populate_existing=True)
     ).all()
+    # A record that was merged into another is kept, but must not be found.
+    hidden = [person.id for person in candidates if person.merged_into_id]
+    db.execute(delete(CandidateSearch).where(CandidateSearch.candidate_id.in_(hidden)))
+    candidates = [person for person in candidates if not person.merged_into_id]
+    identity.save_candidates(db, ids, candidates)
     notes: dict[UUID, list[Note]] = {}
     for note in db.scalars(select(Note).where(Note.candidate_id.in_(ids))):
         notes.setdefault(note.candidate_id, []).append(note)

@@ -33,6 +33,7 @@ providers:
   deepinfra:
     name: DeepInfra
     cloud: true
+    parallel: 4
     route: deepinfra
     models_url: https://api.deepinfra.com/v1/openai/models
     key: KEY_DEEPINFRA
@@ -45,24 +46,28 @@ providers:
   anthropic:
     name: Claude (Anthropic)
     cloud: true
+    parallel: 4
     route: anthropic
     models_url: https://api.anthropic.com/v1/models?limit=100
     key: KEY_ANTHROPIC
   gemini:
     name: Gemini (Google)
     cloud: true
+    parallel: 4
     route: gemini
     models_url: https://generativelanguage.googleapis.com/v1beta/openai/models
     key: KEY_GEMINI
   groq:
     name: Groq
     cloud: true
+    parallel: 4
     route: groq
     models_url: https://api.groq.com/openai/v1/models
     key: KEY_GROQ
   together:
     name: Together.ai
     cloud: true
+    parallel: 4
     route: together_ai
     models_url: https://api.together.xyz/v1/models
     key: KEY_TOGETHER

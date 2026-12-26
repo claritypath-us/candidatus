@@ -1,20 +1,32 @@
 """Creating, changing and reading candidate records."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import UTC, date, datetime
+from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from candidatus.access import Actor, Permission
-from candidatus.enums import InteractionType, Role, TermKind, Verification
-from candidatus.errors import AppError, NotFoundError
+from candidatus.enums import (
+    CareerStatus,
+    ChangeSource,
+    ContactKind,
+    InteractionType,
+    Relationship,
+    Relocation,
+    Role,
+    TermKind,
+    Verification,
+)
+from candidatus.errors import AppError, ConflictError, NotFoundError
 from candidatus.models import (
     AuditEntry,
     Candidate,
+    CandidateMerge,
     CandidateTerm,
     CandidateView,
     Contact,
@@ -32,6 +44,7 @@ from candidatus.schemas import (
     ContactOut,
     EducationIn,
     EducationOut,
+    MergeOut,
     NoteIn,
     Person,
     PositionIn,
@@ -39,17 +52,26 @@ from candidatus.schemas import (
     TagOut,
     TermOut,
 )
-from candidatus.services import audit, notes, terms
+from candidatus.services import audit, identity, notes, terms
 from candidatus.services.index import reindex
 from candidatus.text import normalize, normalize_contact
 
 _LISTS = {"contacts", "tags", "term_ids", "skills", "note"}
+_CODES: dict[str, type[StrEnum]] = {
+    "career_status": CareerStatus,
+    "relocation": Relocation,
+    "relationship_status": Relationship,
+}
 _REQUIRED = {"relationship_status", "contacts", "tags", "term_ids", "skills"}
 
 
 def _origin(actor: Actor) -> dict[str, Any]:
-    """Say where a fact came from. A person has typed it or approved it, so it is verified."""
-    return {"source": actor.source, "verification": Verification.VERIFIED}
+    """Say where a fact came from. Someone checked each one, except those from a spreadsheet."""
+    copied = actor.source is ChangeSource.IMPORT
+    return {
+        "source": actor.source,
+        "verification": Verification.UNVERIFIED if copied else Verification.VERIFIED,
+    }
 
 
 def get(db: Session, candidate_id: UUID) -> Candidate:
@@ -64,6 +86,7 @@ def get(db: Session, candidate_id: UUID) -> Candidate:
 
     Raises:
         NotFoundError: If there is none.
+        ConflictError: If it was merged into another record.
     """
     candidate = db.scalar(
         select(Candidate)
@@ -81,6 +104,8 @@ def get(db: Session, candidate_id: UUID) -> Candidate:
     )
     if candidate is None:
         raise NotFoundError("That candidate does not exist.")
+    if candidate.merged_into_id:
+        raise ConflictError("This profile was merged into another one. Reload to see it.")
     return candidate
 
 
@@ -114,7 +139,28 @@ def profile(db: Session, candidate_id: UUID) -> CandidateOut:
         ),
         tags=[TagOut.model_validate(tag) for tag in person.tags],
         last_contact_on=_last_contact(db, person.id),
+        merges=_merges(db, person.id),
     )
+
+
+def _merges(db: Session, candidate_id: UUID) -> list[MergeOut]:
+    """List the records that are merged into this one now, latest first."""
+    rows = db.scalars(
+        select(CandidateMerge)
+        .where(CandidateMerge.kept_id == candidate_id, CandidateMerge.undone_at.is_(None))
+        .options(joinedload(CandidateMerge.author), joinedload(CandidateMerge.merged))
+        .order_by(CandidateMerge.merged_at.desc())
+    )
+    return [
+        MergeOut(
+            id=row.id,
+            name=row.merged.display_name,
+            merged_at=row.merged_at,
+            merged_by=row.author.name,
+            can_undo=place == 0,
+        )
+        for place, row in enumerate(rows)
+    ]
 
 
 def _last_contact(db: Session, candidate_id: UUID) -> date | None:
@@ -125,6 +171,74 @@ def _last_contact(db: Session, candidate_id: UUID) -> date | None:
             Interaction.interaction_type != InteractionType.RESUME_RECEIVED,
         )
     )
+
+
+def _contact_key(item: ContactIn | Contact) -> tuple[str, str]:
+    """Reduce a contact detail to what identifies it."""
+    kind = ContactKind(item.kind)
+    return kind.value, normalize_contact(kind, item.value)
+
+
+def as_update(person: Candidate) -> CandidateUpdate:
+    """Copy a saved record into the form that :func:`fill` takes.
+
+    Args:
+        person: A candidate with contacts, categories and tags loaded.
+
+    Returns:
+        Every value they have.
+    """
+    simple = {name: getattr(person, name) for name in CandidateUpdate.model_fields.keys() - _LISTS}
+    for name, code in _CODES.items():
+        simple[name] = code(simple[name]) if simple[name] else None
+    return CandidateUpdate.model_construct(
+        **simple,
+        contacts=[
+            ContactIn.model_construct(kind=ContactKind(row.kind), value=row.value)
+            for row in person.contacts
+        ],
+        tags=[tag.name for tag in person.tags],
+        term_ids=[link.term_id for link in person.terms if link.term.kind != TermKind.SKILL],
+        skills=[link.term.name for link in person.terms if link.term.kind == TermKind.SKILL],
+    )
+
+
+def fill(person: Candidate, found: CandidateUpdate, take: Iterable[str] = ()) -> CandidateUpdate:
+    """Work out what another source adds to a candidate.
+
+    Gaps are filled and lists are extended. A saved value is replaced only when asked, except that
+    "do not contact" always wins.
+
+    Args:
+        person: The saved candidate, with contacts, categories and tags loaded.
+        found: What the other source says.
+        take: Fields to use from the other source even if the candidate has a value.
+
+    Returns:
+        Only the fields that change, for :func:`change`.
+    """
+    mine = as_update(person)
+    result: dict[str, Any] = {}
+    for name in CandidateUpdate.model_fields.keys() - _LISTS - {"relationship_status"}:
+        new = getattr(found, name)
+        if new is not None and (name in take or getattr(mine, name) is None):
+            result[name] = new
+    if found.relationship_status == Relationship.DO_NOT_CONTACT or (
+        "relationship_status" in take and mine.relationship_status != Relationship.DO_NOT_CONTACT
+    ):
+        result["relationship_status"] = found.relationship_status
+    known = {_contact_key(item) for item in mine.contacts}
+    added = [item for item in found.contacts if _contact_key(item) not in known]
+    if added:
+        result["contacts"] = [*mine.contacts, *added]
+    for name in ("tags", "skills"):
+        have = {normalize(value) for value in getattr(mine, name)}
+        extra = [value for value in getattr(found, name) if normalize(value) not in have]
+        if extra:
+            result[name] = [*getattr(mine, name), *extra]
+    if extra_terms := set(found.term_ids) - set(mine.term_ids):
+        result["term_ids"] = [*mine.term_ids, *extra_terms]
+    return CandidateUpdate.model_construct(set(result), **result)
 
 
 def note_view(db: Session, actor: Actor, candidate_id: UUID) -> None:
@@ -362,7 +476,19 @@ def erase(db: Session, actor: Actor, candidate_id: UUID) -> None:
     """
     actor.require(Permission.DELETE)
     get(db, candidate_id)
-    db.execute(update(AuditEntry).where(AuditEntry.candidate_id == candidate_id).values(changes={}))
+    everyone = identity.family(db, candidate_id)
+    # A merge that was undone copied values into the other person's log.
+    merges = db.scalars(
+        select(CandidateMerge).where(
+            or_(CandidateMerge.kept_id.in_(everyone), CandidateMerge.merged_id.in_(everyone))
+        )
+    )
+    requests = {name for row in merges for name in (row.request_id, row.undo_request_id) if name}
+    db.execute(
+        update(AuditEntry)
+        .where(or_(AuditEntry.candidate_id.in_(everyone), AuditEntry.request_id.in_(requests)))
+        .values(changes={})
+    )
     db.execute(delete(Candidate).where(Candidate.id == candidate_id))
     audit.record(
         db, actor, "erased", "candidate", entity_id=candidate_id, candidate_id=candidate_id

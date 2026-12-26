@@ -18,7 +18,8 @@ differs on purpose.
 | PyMuPDF, OCRmyPDF | PDFium, Tesseract | PyMuPDF's AGPL licence; no system packages needed. |
 | Confidence score per field | "Not in the resume" marks and a list of unused lines | A model's own score is not a real probability. |
 | `candidate_field_sources` table | Kept in the resume's stored draft | Shown while reviewing; the profile links to the resume. |
-| Document types | Everything uploaded is treated as a resume | To add with bulk import. |
+| Document types | Everything uploaded is treated as a resume | No other kinds are needed yet. |
+| `/documents/bulk-upload` | `/imports/{id}/files`, one file or ZIP per request | Progress is real, and one bad file cannot fail the rest. |
 
 Decisions by the owner: runs in Docker on this machine now and may move to Modal or Supabase; a resume is
 the default way to add a candidate, typing is the exception; AI uses DeepInfra once a key is set and

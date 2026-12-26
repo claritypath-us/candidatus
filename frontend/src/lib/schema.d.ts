@@ -424,6 +424,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/candidatus/api/v1/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Duplicates
+         * @description Pairs of candidates who may be one person, the most likely first.
+         */
+        get: operations["list_duplicates_candidatus_api_v1_duplicates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/duplicates/different": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Different
+         * @description Record that two candidates are different people, so they are not listed again.
+         */
+        post: operations["mark_different_candidatus_api_v1_duplicates_different_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/candidates/{candidate_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge Candidate
+         * @description Merge another record into this one, which keeps its id. It can be undone.
+         */
+        post: operations["merge_candidate_candidatus_api_v1_candidates__candidate_id__merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/merges/{merge_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Merge
+         * @description Separate two records again. Returns the one that was merged.
+         */
+        post: operations["undo_merge_candidatus_api_v1_merges__merge_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/candidatus/api/v1/candidates/{candidate_id}/positions": {
         parameters: {
             query?: never;
@@ -812,6 +892,270 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/candidatus/api/v1/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Imports
+         * @description The latest batches, newest first.
+         */
+        get: operations["list_imports_candidatus_api_v1_imports_get"];
+        put?: never;
+        /**
+         * Start Import
+         * @description Start a batch of resumes. Add files to it one at a time.
+         */
+        post: operations["start_import_candidatus_api_v1_imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/imports/lists/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview List
+         * @description Show the columns of a CSV or XLSX file and where they would go. Nothing is saved.
+         */
+        post: operations["preview_list_candidatus_api_v1_imports_lists_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/imports/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import List
+         * @description Add the people in a CSV or XLSX file. Send one field per column, in order.
+         */
+        post: operations["import_list_candidatus_api_v1_imports_lists_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/imports/{import_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Import
+         * @description A batch and how far it is.
+         */
+        get: operations["get_import_candidatus_api_v1_imports__import_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/imports/{import_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Import File
+         * @description Add one resume, or a ZIP archive of resumes, to a batch.
+         */
+        post: operations["add_import_file_candidatus_api_v1_imports__import_id__files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/imports/{import_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Import Items
+         * @description The files or rows of a batch, one page at a time.
+         */
+        get: operations["list_import_items_candidatus_api_v1_imports__import_id__items_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/imports/{import_id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause Import
+         * @description Stop reading new files from a batch until it is resumed.
+         */
+        post: operations["pause_import_candidatus_api_v1_imports__import_id__pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/imports/{import_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume Import
+         * @description Go on with a paused batch.
+         */
+        post: operations["resume_import_candidatus_api_v1_imports__import_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/imports/{import_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Import
+         * @description Stop a batch and delete the files that were not read yet.
+         */
+        post: operations["cancel_import_candidatus_api_v1_imports__import_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/imports/{import_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Import
+         * @description Try everything that failed again.
+         */
+        post: operations["retry_import_candidatus_api_v1_imports__import_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/imports/{import_id}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip Import Rows
+         * @description Leave out every spreadsheet row that still waits for a decision.
+         */
+        post: operations["skip_import_rows_candidatus_api_v1_imports__import_id__skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/import-items/{item_id}/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Import Row
+         * @description Save a spreadsheet row as a new candidate, or fill gaps on an existing one.
+         */
+        post: operations["save_import_row_candidatus_api_v1_import_items__item_id__save_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/import-items/{item_id}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip Import Row
+         * @description Leave a spreadsheet row out.
+         */
+        post: operations["skip_import_row_candidatus_api_v1_import_items__item_id__skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -909,6 +1253,32 @@ export interface components {
              * @description Models to list first.
              */
             preferred_models: string[];
+        };
+        /** Body_add_import_file_candidatus_api_v1_imports__import_id__files_post */
+        Body_add_import_file_candidatus_api_v1_imports__import_id__files_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
+        /** Body_import_list_candidatus_api_v1_imports_lists_post */
+        Body_import_list_candidatus_api_v1_imports_lists_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+            /** Fields */
+            fields: components["schemas"]["ListField"][];
+        };
+        /** Body_preview_list_candidatus_api_v1_imports_lists_preview_post */
+        Body_preview_list_candidatus_api_v1_imports_lists_preview_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
         };
         /** Body_upload_document_candidatus_api_v1_documents_post */
         Body_upload_document_candidatus_api_v1_documents_post: {
@@ -1053,6 +1423,11 @@ export interface components {
             tags: components["schemas"]["TagOut"][];
             /** Last Contact On */
             last_contact_on: string | null;
+            /**
+             * Merges
+             * @description Records merged into this one, latest first.
+             */
+            merges: components["schemas"]["MergeOut"][];
         };
         /**
          * CandidatePage
@@ -1241,6 +1616,22 @@ export interface components {
             activity: components["schemas"]["Activity"][];
         };
         /**
+         * DifferentPeopleIn
+         * @description Two candidates that turned out to be different people.
+         */
+        DifferentPeopleIn: {
+            /**
+             * First Id
+             * Format: uuid
+             */
+            first_id: string;
+            /**
+             * Second Id
+             * Format: uuid
+             */
+            second_id: string;
+        };
+        /**
          * Direction
          * @description Who started the contact.
          * @enum {string}
@@ -1286,6 +1677,8 @@ export interface components {
             draft: components["schemas"]["ResumeDraft"] | null;
             /** Matches */
             matches: components["schemas"]["Match"][];
+            /** Similar */
+            similar: components["schemas"]["SimilarResume"][];
         };
         /**
          * DocumentOut
@@ -1408,6 +1801,30 @@ export interface components {
              * @default []
              */
             doubts: string[];
+        };
+        /**
+         * DuplicatePage
+         * @description One page of possible duplicates.
+         */
+        DuplicatePage: {
+            /** Items */
+            items: components["schemas"]["DuplicatePair"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /**
+         * DuplicatePair
+         * @description Two candidates who may be one person.
+         */
+        DuplicatePair: {
+            first: components["schemas"]["Match"];
+            second: components["schemas"]["Match"];
+            /** Reason */
+            reason: string;
         };
         /**
          * EducationIn
@@ -1545,6 +1962,18 @@ export interface components {
             fields: ("name" | "title" | "employer" | "city" | "state" | "country" | "email" | "phone" | "linkedin" | "status" | "industries" | "functions" | "levels" | "leadership" | "skills" | "education" | "tags" | "owner" | "source" | "last_contact" | "added" | "archived")[];
         };
         /**
+         * FilesAdded
+         * @description What an upload added to a batch.
+         */
+        FilesAdded: {
+            /** Added */
+            added: number;
+            /** Duplicates */
+            duplicates: number;
+            /** Refused */
+            refused: number;
+        };
+        /**
          * History
          * @description Everything that happened with a candidate, newest first in each list.
          */
@@ -1556,6 +1985,108 @@ export interface components {
             /** Changes */
             changes: components["schemas"]["ChangeOut"][];
         };
+        /**
+         * ImportCreate
+         * @description Start a batch of resumes.
+         */
+        ImportCreate: {
+            /** Name */
+            name: string;
+        };
+        /**
+         * ImportItemOut
+         * @description One file or row of a batch.
+         */
+        ImportItemOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Name
+             * @description File name with its folder, or the row number.
+             */
+            name: string;
+            /** Person */
+            person: string | null;
+            /**
+             * Detail
+             * @description Title and employer in a spreadsheet row.
+             */
+            detail: string | null;
+            status: components["schemas"]["ItemStatus"];
+            /** Error */
+            error: string | null;
+            /** Document Id */
+            document_id: string | null;
+            /** Candidate Id */
+            candidate_id: string | null;
+            /** Matches */
+            matches: components["schemas"]["Match"][];
+            /** Similar */
+            similar: components["schemas"]["SimilarResume"][];
+        };
+        /**
+         * ImportItemPage
+         * @description One page of a batch.
+         */
+        ImportItemPage: {
+            /** Items */
+            items: components["schemas"]["ImportItemOut"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /**
+         * ImportOut
+         * @description A batch and how far it is.
+         */
+        ImportOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Is List
+             * @description True for the rows of a spreadsheet.
+             */
+            is_list: boolean;
+            state: components["schemas"]["ImportState"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string;
+            /** Total */
+            total: number;
+            /**
+             * Counts
+             * @description How many have each status, if any.
+             */
+            counts: {
+                [key: string]: number;
+            };
+            /**
+             * Possible Duplicates
+             * @description Waiting for a check, and maybe about someone who is already here.
+             */
+            possible_duplicates: number;
+        };
+        /**
+         * ImportState
+         * @description Whether a batch may be worked on.
+         * @enum {string}
+         */
+        ImportState: "running" | "paused" | "cancelled";
         /**
          * InteractionIn
          * @description A call, email, meeting or other contact.
@@ -1608,6 +2139,46 @@ export interface components {
          */
         InteractionType: "email" | "call" | "meeting" | "interview" | "expressed_interest" | "declined" | "referred_someone" | "placed" | "follow_up" | "resume_received";
         /**
+         * ItemStatus
+         * @description What happened to one file or one spreadsheet row of a batch.
+         * @enum {string}
+         */
+        ItemStatus: "waiting" | "reading" | "review" | "done" | "duplicate" | "failed" | "refused" | "skipped" | "cancelled";
+        /**
+         * ListColumn
+         * @description A spreadsheet column, and the best guess of where it goes.
+         */
+        ListColumn: {
+            /** Name */
+            name: string;
+            /** Samples */
+            samples: string[];
+            field: components["schemas"]["ListField"];
+        };
+        /**
+         * ListField
+         * @description Where a spreadsheet column goes.
+         * @enum {string}
+         */
+        ListField: "full_name" | "first_name" | "middle_name" | "last_name" | "preferred_name" | "suffix" | "current_title" | "current_employer" | "email" | "phone" | "linkedin" | "website" | "location" | "location_city" | "location_state" | "location_country" | "relationship_status" | "industry" | "function" | "executive_level" | "leadership" | "skill" | "tags" | "profile_summary" | "source" | "note" | "ignore";
+        /**
+         * ListPreview
+         * @description What a spreadsheet holds, before anything is saved.
+         */
+        ListPreview: {
+            /**
+             * Sheet
+             * @description The sheet that is read; other sheets are ignored.
+             */
+            sheet: string | null;
+            /** Sheets */
+            sheets: number;
+            /** Rows */
+            rows: number;
+            /** Columns */
+            columns: components["schemas"]["ListColumn"][];
+        };
+        /**
          * Match
          * @description Someone in the database who may be the same person.
          */
@@ -1643,6 +2214,49 @@ export interface components {
             role: components["schemas"]["Role"];
             /** Permissions */
             permissions: components["schemas"]["Permission"][];
+        };
+        /**
+         * MergeIn
+         * @description Merge another candidate into this one.
+         */
+        MergeIn: {
+            /**
+             * Candidate Id
+             * Format: uuid
+             * @description The record to merge into this one.
+             */
+            candidate_id: string;
+            /**
+             * Take
+             * @description Where both have a value, use the other record's for these.
+             * @default []
+             */
+            take: ("first_name" | "middle_name" | "last_name" | "preferred_name" | "suffix" | "current_title" | "current_employer" | "career_status" | "location_city" | "location_state" | "location_country" | "preferred_location" | "relocation" | "relationship_status" | "profile_summary" | "source" | "owner_id")[];
+        };
+        /**
+         * MergeOut
+         * @description Another record of the same person that was merged into this one.
+         */
+        MergeOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Merged At
+             * Format: date-time
+             */
+            merged_at: string;
+            /** Merged By */
+            merged_by: string;
+            /**
+             * Can Undo
+             * @description Only the latest merge can be undone.
+             */
+            can_undo: boolean;
         };
         /**
          * NoteIn
@@ -2002,6 +2616,17 @@ export interface components {
          */
         Role: "admin" | "recruiter" | "researcher" | "read_only";
         /**
+         * RowDecision
+         * @description Save a spreadsheet row that may be about someone who is already here.
+         */
+        RowDecision: {
+            /**
+             * Candidate Id
+             * @description Fill gaps on this profile; leave out to add a new candidate.
+             */
+            candidate_id?: string | null;
+        };
+        /**
          * SignIn
          * @description Sign-in details.
          */
@@ -2010,6 +2635,21 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /**
+         * SimilarResume
+         * @description Another waiting resume that may be about the same person.
+         */
+        SimilarResume: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Filename */
+            filename: string;
+            /** Reason */
+            reason: string;
         };
         /**
          * Source
@@ -2969,6 +3609,134 @@ export interface operations {
             };
         };
     };
+    list_duplicates_candidatus_api_v1_duplicates_get: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicatePage"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    mark_different_candidatus_api_v1_duplicates_different_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DifferentPeopleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    merge_candidate_candidatus_api_v1_candidates__candidate_id__merge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    undo_merge_candidatus_api_v1_merges__merge_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                merge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     add_position_candidatus_api_v1_candidates__candidate_id__positions_post: {
         parameters: {
             query?: never;
@@ -3749,6 +4517,452 @@ export interface operations {
                 content: {
                     "application/json": string[];
                 };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_imports_candidatus_api_v1_imports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"][];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_import_candidatus_api_v1_imports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    preview_list_candidatus_api_v1_imports_lists_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_preview_list_candidatus_api_v1_imports_lists_preview_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListPreview"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    import_list_candidatus_api_v1_imports_lists_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_list_candidatus_api_v1_imports_lists_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_import_candidatus_api_v1_imports__import_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_import_file_candidatus_api_v1_imports__import_id__files_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_add_import_file_candidatus_api_v1_imports__import_id__files_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilesAdded"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_import_items_candidatus_api_v1_imports__import_id__items_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["ItemStatus"] | null;
+                possible_duplicates?: boolean;
+                page?: number;
+            };
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportItemPage"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    pause_import_candidatus_api_v1_imports__import_id__pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    resume_import_candidatus_api_v1_imports__import_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancel_import_candidatus_api_v1_imports__import_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    retry_import_candidatus_api_v1_imports__import_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    skip_import_rows_candidatus_api_v1_imports__import_id__skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    save_import_row_candidatus_api_v1_import_items__item_id__save_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RowDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    skip_import_row_candidatus_api_v1_import_items__item_id__skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description What went wrong */
             "4XX": {

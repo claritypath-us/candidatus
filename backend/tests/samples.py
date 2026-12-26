@@ -100,3 +100,18 @@ def answer(**changes):
 
 def answer_json(**changes):
     return json.dumps(answer(**changes))
+
+
+def approval(document, **changes):
+    """What the review page sends when nothing is corrected."""
+    draft = document["draft"]
+
+    def entry(row):
+        return {key: value for key, value in row.items() if key not in {"source", "doubts"}}
+
+    return {
+        "candidate": {key: value for key, value in draft["candidate"].items() if key != "owner_id"},
+        "positions": [entry(row) for row in draft["positions"]],
+        "education": [entry(row) for row in draft["education"]],
+        **changes,
+    }
