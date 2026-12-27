@@ -19,9 +19,13 @@ PostgreSQL 15 or later with `vector` and `pg_trgm`. Tables are defined in
 | `candidate_search` | Search text, rebuilt by the app |
 | `candidate_views` | Who opened whom last, for the dashboard |
 | `audit_log` | Every change, with old and new values |
-| `users`, `login_sessions`, `password_links`, `failed_logins` | Accounts |
+| `organizations`, `organization_names`, `different_organizations` | Companies and schools under all their names; pairs that are not the same |
+| `candidate_passages` | Parts of profiles with their vectors, for search by meaning and for quotes |
+| `saved_searches` | Each person's saved searches |
+| `users`, `login_sessions`, `sign_in_links` | Accounts |
 
 A merged record keeps its row, with `candidates.merged_into_id` set; every list must leave it out.
+`candidates.owner_id` and `sharing` say who may open a record; every query needs `Actor.sees()`.
 
 Facts carry `source` (`manual`, `resume` or `import`) and `verification`.
 
@@ -32,7 +36,7 @@ cd backend
 # edit models.py, then:
 uv run python -c 'from alembic import command; from alembic.config import Config
 c = Config(); c.set_main_option("script_location", "src/candidatus/migrations")
-command.revision(c, "what changed", autogenerate=True, rev_id="0004")'
+command.revision(c, "what changed", autogenerate=True, rev_id="0006")'
 uv run candidatus migrate
 ```
 

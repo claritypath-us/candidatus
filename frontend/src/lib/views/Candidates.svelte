@@ -1,13 +1,14 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { api, download, message, type Schemas } from '../api';
-  import { blank, body, count, read, write, type Filters } from '../filters';
+  import { blank, body, count, fill, read, write, type Filters } from '../filters';
   import { day } from '../format';
   import { options, relationship, words } from '../labels';
   import Dialog from '../parts/Dialog.svelte';
   import Terms from '../parts/Terms.svelte';
   import { refine, route } from '../route.svelte';
   import { app, attempt, can } from '../state.svelte';
+  import SavedSearches from './SavedSearches.svelte';
 
   type Field = Schemas['ExportRequest']['fields'][number];
   const FIELDS: Field[] = ['name', 'title', 'employer', 'city', 'state', 'country', 'email', 'phone', 'linkedin', 'status', 'industries', 'functions', 'levels', 'leadership', 'skills', 'education', 'tags', 'owner', 'source', 'last_contact', 'added', 'archived'];
@@ -18,15 +19,49 @@
   let result = $state<Schemas['CandidatePage'] | null>(null);
   let problem = $state('');
   let busy = $state(false);
-  let open = $state(untrack(() => count(filters) > 0));
+  let open = $state(false);
   let exporting = $state(false);
   let format = $state<'xlsx' | 'csv'>('xlsx');
   let fields = $state<Field[]>(['name', 'title', 'employer', 'city', 'state', 'country', 'email', 'phone', 'status', 'last_contact']);
   let sending = $state(false);
+  let meaning = $state.raw<Schemas['MeaningStatus'] | null>(null);
+  /** True while the big box takes a question instead of search words. */
+  let asking = $state(false);
+  let question = $state('');
+  let thinking = $state(false);
+  let unused = $state('');
+
+  onMount(async () => { try { meaning = await api.get<Schemas['MeaningStatus']>('/search/meaning'); } catch { meaning = null; } }); // The page works without it.
 
   const query = $derived(write(filters).toString());
   const address = $derived([query, page > 1 ? `page=${page}` : ''].filter(Boolean).join('&'));
   const used = $derived(count(filters));
+  /** The filters in use, in words, each with a way to remove it. */
+  const chips = $derived.by(() => {
+    const now = filters;
+    const start = blank();
+    const found: { text: string; clear: () => void }[] = [];
+    const add = (name: keyof Filters, text: string) => { if (now[name] !== start[name]) found.push({ text, clear: () => { filters = { ...now, [name]: start[name] }; } }); };
+    add('about', `Like: ${now.about}`);
+    add('title', `Title: ${now.title}`);
+    add('past_titles', 'Current title only');
+    add('employer', `Employer: ${now.employer}`);
+    add('location', `Location: ${now.location}`);
+    add('education', `Education: ${now.education}`);
+    add('min_years', `At least ${now.min_years} years`);
+    add('owner', `Owner: ${app.people.find((person) => person.id === now.owner)?.name ?? 'unknown'}`);
+    for (const id of now.term) found.push({ text: app.terms.find((term) => term.id === id)?.name ?? 'Unknown entry', clear: () => { filters = { ...now, term: now.term.filter((one) => one !== id) }; } });
+    for (const code of now.status) found.push({ text: relationship[code], clear: () => { filters = { ...now, status: now.status.filter((one) => one !== code) }; } });
+    for (const id of now.tag) found.push({ text: `#${app.tags.find((tag) => tag.id === id)?.name ?? 'unknown'}`, clear: () => { filters = { ...now, tag: now.tag.filter((one) => one !== id) }; } });
+    add('ma', 'M&A experience');
+    add('board', 'Board exposure');
+    add('contacted_since', `Contact since ${now.contacted_since}`);
+    add('not_contacted_since', `No contact since ${now.not_contacted_since}`);
+    add('added_from', `Added from ${now.added_from}`);
+    add('added_to', `Added to ${now.added_to}`);
+    add('hide_archived', 'Without archived');
+    return found;
+  });
   const pages = $derived(result ? Math.max(1, Math.ceil(result.total / result.page_size)) : 1);
 
   /** Any new search starts again at the first page. */
@@ -60,6 +95,18 @@
     return () => { stale = true; clearTimeout(timer); };
   });
 
+  /** Turns a question into filters, which are listed so that they can be checked and changed. */
+  const ask = async (event: SubmitEvent) => {
+    event.preventDefault();
+    thinking = true;
+    unused = '';
+    await attempt(async () => {
+      const answer = await api.post<Schemas['Understood']>('/search/understand', { question });
+      filters = fill(answer.filters);
+      unused = answer.left_out ?? '';
+    });
+    thinking = false;
+  };
   const save = async (event: SubmitEvent) => {
     event.preventDefault();
     sending = true;
@@ -74,14 +121,48 @@
   {#if can('edit')}<div class="flex flex-wrap gap-3"><a href="#/duplicates" class="btn-quiet">Find duplicates</a><a href="#/new" class="btn">Add candidates</a></div>{/if}
 </div>
 
-<div class="mb-2 flex flex-wrap gap-3">
-  <input type="search" class="min-w-60 flex-1" bind:value={filters.q} aria-label="Search candidates" placeholder="Search names, titles, employers, skills, notes…" />
-  <button type="button" class="btn-quiet" aria-expanded={open} aria-controls="filters" onclick={() => (open = !open)}>Filters{used ? ` (${used})` : ''}</button>
+<div class="mb-3 flex flex-wrap gap-2" role="group" aria-label="How to search">
+  <button type="button" class={['btn-quiet', !asking && 'bg-mint!']} aria-pressed={!asking} onclick={() => (asking = false)}>Search words</button>
+  <button type="button" class={['btn-quiet', asking && 'bg-mint!']} aria-pressed={asking} onclick={() => (asking = true)}>Ask a question</button>
 </div>
-<p class="hint mb-5">Every word must match. Use “quotes” for a phrase, OR for either word, and a minus to leave a word out: <span class="whitespace-nowrap">cfo OR treasurer -retail</span></p>
+{#snippet toggle()}<button type="button" class="btn-quiet" aria-expanded={open} aria-controls="filters" onclick={() => (open = !open)}>Filters{used ? ` (${used})` : ''}</button>{/snippet}
+{#if asking}
+  <form class="mb-2 flex flex-wrap gap-3" onsubmit={ask}>
+    <input class="w-auto! min-w-60 flex-1" bind:value={question} required maxlength="500" aria-label="Your question" placeholder="A CFO in Georgia who took a company public" />
+    <button class="btn" disabled={thinking}>{thinking ? 'Reading…' : 'Ask'}</button>
+    {@render toggle()}
+  </form>
+  <p class="hint mb-5">The AI turns your question into filters that you can change. {#if meaning?.reader.cloud}Your question is sent to {meaning.reader.provider}, so leave out names and private details.{:else if meaning}It is read on your own server.{/if}</p>
+{:else}
+  <div class="mb-2 flex flex-wrap gap-3">
+    <input type="search" class="w-auto! min-w-60 flex-1" bind:value={filters.q} aria-label="Search candidates" placeholder="Search names, titles, employers, skills, notes…" />
+    {@render toggle()}
+  </div>
+  <details class="mb-4"><summary class="hint min-h-8">Every word must match. More ways to search</summary>
+    <dl class="hint mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-[13rem_1fr]">
+      <dt class="font-medium">“private equity”</dt><dd>These words next to each other</dd>
+      <dt class="font-medium">cfo OR treasurer</dt><dd>Either word</dd>
+      <dt class="font-medium">cfo NOT retail</dt><dd>Leaves a word out; cfo -retail does the same</dd>
+      <dt class="font-medium">(cfo OR coo) AND biotech</dt><dd>Brackets keep words together</dd>
+      <dt class="font-medium">manufactur*</dt><dd>Any word that starts like this</dd>
+    </dl>
+  </details>
+{/if}
+{#if unused}<p class="doubt mb-4" role="status">Not used from your question: “{unused}”. Search by meaning is off, because it needs a cloud AI provider.</p>{/if}
+<SavedSearches {filters} onopen={(saved) => { filters = saved; unused = ''; }} />
 
+{#if chips.length && !open}
+  <ul class="mb-5 flex flex-wrap items-center gap-2" aria-label="Filters in use">
+    {#each chips as chip (chip.text)}<li class="chip max-w-full pr-0!"><span class="min-w-0 wrap-anywhere">{chip.text}</span><button type="button" class="grid size-11 flex-none place-items-center" aria-label="Remove {chip.text}" onclick={chip.clear}>×</button></li>{/each}
+  </ul>
+{/if}
 {#if open}
   <section id="filters" class="panel mb-6" aria-label="Filters">
+    {#if meaning?.on || filters.about}
+      <!-- Used once typing is finished, because every search by meaning goes to the provider. -->
+      <label class="field mb-1"><span>What they have done, in your own words</span><input value={filters.about} onchange={(event) => (filters.about = event.currentTarget.value)} maxlength="300" placeholder="Turned around a struggling manufacturer" /></label>
+      <p class="hint mb-5">Finds the closest profiles by meaning. {#if meaning?.on}These words are sent to {meaning.provider}.{#if meaning.waiting}{' '}{meaning.waiting === 1 ? '1 candidate is' : `${meaning.waiting.toLocaleString()} candidates are`} still being prepared.{/if}{:else}It is off now, because it needs a cloud AI provider.{/if}</p>
+    {/if}
     <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
       <div>
         <label class="field"><span>Title</span><input bind:value={filters.title} /></label>
@@ -117,7 +198,7 @@
         <label class="tick"><input type="checkbox" bind:checked={filters.hide_archived} />Hide archived</label>
       </div>
     </fieldset>
-    <button type="button" class="btn-quiet mt-4" disabled={!used} onclick={() => (filters = { ...blank(), q: filters.q, sort: filters.sort })}>Clear filters</button>
+    <button type="button" class="btn-quiet mt-4" disabled={!used} onclick={() => (filters = { ...blank(), q: filters.q, scope: filters.scope, sort: filters.sort })}>Clear filters</button>
   </section>
 {/if}
 
@@ -125,10 +206,11 @@
 {#if result}
   <div class="mb-3 flex flex-wrap items-center gap-3">
     <p class="mr-auto" aria-live="polite">{busy ? 'Searching…' : result.total === 1 ? '1 candidate' : `${result.total.toLocaleString()} candidates`}</p>
+    {#if app.people.length > 1}<select class="w-auto!" aria-label="Whose candidates" bind:value={filters.scope}><option value="">Mine and shared</option><option value="mine">Mine</option><option value="shared">Shared by others</option></select>{/if}
     <label class="flex items-center gap-2"><span class="hint whitespace-nowrap">Sort by</span>
       <select bind:value={filters.sort}>
-        <option value="">{filters.q ? 'Best match' : 'Newest'}</option>
-        {#if filters.q}<option value="added">Newest</option>{/if}
+        <option value="">{filters.q || filters.about ? 'Best match' : 'Newest'}</option>
+        {#if filters.q || filters.about}<option value="added">Newest</option>{/if}
         <option value="name">Last name</option><option value="title">Title</option><option value="employer">Employer</option><option value="last_contact">Last contact</option>
       </select>
     </label>
@@ -141,12 +223,15 @@
           <a href="#/candidate/{row.id}" class="font-medium after:absolute after:inset-0 hover:underline">{row.display_name}</a>
           <p class="wrap-anywhere">{job(row) || 'No current job'}</p>
           {#if row.location}<p class="hint">{row.location}</p>{/if}
+          {#each row.evidence as quote, index (index)}
+            <p class="mt-1 text-[0.95rem] text-muted wrap-anywhere">{#if quote.where}<span class="font-medium">{quote.where}:</span>{' '}{/if}{#each quote.pieces as piece, place (place)}{#if piece.match}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</p>
+          {/each}
         </div>
         <div class="flex flex-wrap content-start gap-1.5"><span class="chip">{relationship[row.relationship_status]}</span>{#if row.archived_at}<span class="chip bg-[#eee]! text-muted!">Archived</span>{/if}{#each row.tags as tag (tag)}<span class="hint self-center">#{tag}</span>{/each}</div>
-        <p class="hint">{row.last_contact_on ? `Last contact ${day(row.last_contact_on)}` : 'No contact yet'}</p>
+        <div class="hint">{#if app.people.length > 1}<p>{row.is_mine ? (row.sharing === 'private' ? 'Private' : 'Mine, shared') : `Shared by ${row.owner}`}</p>{/if}<p>{row.last_contact_on ? `Last contact ${day(row.last_contact_on)}` : 'No contact yet'}</p></div>
       </li>
     {:else}
-      <li class="py-6 text-muted">{used || filters.q ? 'Nobody matches. Try fewer words or filters.' : 'No candidates yet.'}</li>
+      <li class="py-6 text-muted">{used || filters.q || filters.scope ? 'Nobody matches. Try fewer words or filters.' : 'No candidates yet.'}</li>
     {/each}
   </ul>
   {#if pages > 1}

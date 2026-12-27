@@ -1,5 +1,15 @@
 # Changes
 
+## 0.4.0 (2026-12-26)
+
+- Sign in with Google, for invited addresses only. Passwords are gone.
+- Every candidate has an owner and starts private. Owners can let everyone look, or look and edit, and
+  can give candidates to someone else. Candidates that existed before keep their owner, or go to an
+  administrator.
+- Ask a question in plain words, search by meaning, use brackets, AND, OR, NOT and prefix*, see the
+  lines that matched, and save searches that count new candidates.
+- Join different names of one company or school, so that a search finds both.
+
 ## 0.3.0 (2026-12-26)
 
 - Import many resumes at once: a ZIP, a folder or several files, with progress, pause, cancel, retry

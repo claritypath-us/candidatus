@@ -1,31 +1,46 @@
 # Security and privacy
 
-- **Passwords**: Argon2id. Eight wrong tries lock that email for 15 minutes.
+- **Signing in**: Google only (OpenID Connect with PKCE, state and nonce), and only for invited Gmail or
+  Google Workspace addresses. The app stores no passwords. The first sign-in ties the invitation to
+  that Google account, so a reused address does not get in.
+- **Sign-in links** are the way in without Google. Only the command line makes them; they work once,
+  for an hour, and only a hash is stored.
 - **Sessions**: random cookie, HttpOnly and SameSite=Strict; only its hash is stored. Ends after 12
-  idle hours or 7 days, and when the password, or access, changes.
-- **Password links**: work once, for 48 hours; only a hash is stored.
+  idle hours or 7 days, and when access is turned off.
+- **Ownership**: a candidate belongs to whoever added it, and only they can open it until they share
+  it, to look or to edit. Administrators are no exception: they see how many private candidates
+  someone has, not who. Sharing covers the whole profile, with notes, contact details and resumes.
+- **People who leave**: once their access is off, an administrator can give their candidates to someone,
+  themselves included, and can then open them. Every candidate's history records it.
+- **Duplicates with a private record of someone else** are not mentioned to anyone.
 - **Changes from other websites** are refused by checking the Origin header.
 - **Pages** load nothing from other sites. The service worker never stores candidate data.
 - **Request logs** leave out query strings, because searches hold names.
 - **Exports** are logged, and cells that could run as formulas are made harmless.
 - **Resumes** are checked by content, not name; stored in the database; and served only to signed-in
-  people. Ones not yet approved are visible only to people who can edit.
-- **AI**: resume text goes only to the chosen provider, and the upload page names it. File names and
-  resume text are never logged.
+  people who may open the candidate. Ones not yet approved are visible only to whoever uploaded them.
+- **AI**: resume text and search questions go only to the chosen provider, and the page names it. While
+  that is a cloud provider, profiles without notes and contact details, and the words of searches by
+  meaning, also go to DeepInfra. File names and resume text are never logged.
 - **ZIP and Excel files** are unpacked with limits on size and number of files; locked and damaged
   entries are refused.
 - **Spreadsheet rows** are deleted from the import once they are saved or left out.
 - **Erasing** a candidate removes the record, everything merged into it, their resumes and every logged value; the log keeps only that it
   happened. Backups made earlier still hold the person until they are deleted.
 
-| Role | Edit, add resumes | Restricted notes | Archive, export, lists | People, AI, erase |
+
+What a role may do, with own candidates and those shared for it:
+
+| Role | Edit, add resumes | Restricted notes | Archive, export, lists | People, AI, erase shared ones |
 |---|---|---|---|---|
 | Administrator | ✓ | ✓ | ✓ | ✓ |
 | Recruiter | ✓ | ✓ | ✓ | |
 | Researcher | ✓ | | | |
 | Read only | | | | |
 
-Not built yet: two-step sign-in, retention rules, malware scanning of uploads.
+Owners can always erase their own candidates. Two-step sign-in is up to each Google account.
+
+Not built yet: retention rules, malware scanning of uploads.
 
 **Before putting it on the internet**: serve it over HTTPS, set `CANDIDATUS_COOKIE_SECURE=true`,
-turn off or protect `/docs`, and add two-step sign-in or an access gateway.
+set `CANDIDATUS_PUBLIC_URL`, and turn off or protect `/docs`.

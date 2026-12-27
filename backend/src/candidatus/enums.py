@@ -12,6 +12,14 @@ class Role(StrEnum):
     READ_ONLY = "read_only"
 
 
+class Sharing(StrEnum):
+    """Who besides the owner can open a candidate."""
+
+    PRIVATE = "private"
+    VIEW = "view"
+    EDIT = "edit"
+
+
 class Relationship(StrEnum):
     """General standing with a candidate, separate from any one search."""
 
@@ -232,3 +240,18 @@ class TextMethod(StrEnum):
     EMBEDDED = "embedded"
     OCR = "ocr"
     MIXED = "mixed"
+
+
+class OrganizationKind(StrEnum):
+    """What an organization is to a candidate."""
+
+    COMPANY = "company"
+    SCHOOL = "school"
+
+
+class PassageKind(StrEnum):
+    """Which part of a profile a passage covers."""
+
+    PROFILE = "profile"
+    JOB = "job"
+    EDUCATION = "education"

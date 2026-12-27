@@ -4,7 +4,67 @@
  */
 
 export interface paths {
-    "/candidatus/api/v1/auth/sign-in": {
+    "/candidatus/api/v1/auth/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Options
+         * @description Say whether Google sign-in is set up.
+         */
+        get: operations["get_options_candidatus_api_v1_auth_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/auth/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start Google
+         * @description Send the browser to Google's sign-in page.
+         */
+        get: operations["start_google_candidatus_api_v1_auth_google_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/auth/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Finish Google
+         * @description Google sends the browser here. Starts a session, or explains why not.
+         */
+        get: operations["finish_google_candidatus_api_v1_auth_google_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/auth/link": {
         parameters: {
             query?: never;
             header?: never;
@@ -14,10 +74,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Sign In
-         * @description Sign in with an email and password. Sets the session cookie.
+         * Use Link
+         * @description Sign in with a one-time link that was made on the server's command line.
          */
-        post: operations["sign_in_candidatus_api_v1_auth_sign_in_post"];
+        post: operations["use_link_candidatus_api_v1_auth_link_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -61,47 +121,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/candidatus/api/v1/auth/password": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
         /**
-         * Change Password
-         * @description Change your own password. Every other session ends.
+         * Update Me
+         * @description Change your own preferences.
          */
-        post: operations["change_password_candidatus_api_v1_auth_password_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/candidatus/api/v1/auth/password-link": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Use Password Link
-         * @description Choose a password with a one-time link, and sign in.
-         */
-        post: operations["use_password_link_candidatus_api_v1_auth_password_link_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
+        patch: operations["update_me_candidatus_api_v1_auth_me_patch"];
         trace?: never;
     };
     "/candidatus/api/v1/people": {
@@ -139,7 +163,7 @@ export interface paths {
         put?: never;
         /**
          * Create User
-         * @description Add a person. Make them a password link next, so they can sign in.
+         * @description Invite a person. They sign in with the Google account that has this address.
          */
         post: operations["create_user_candidatus_api_v1_users_post"];
         delete?: never;
@@ -168,7 +192,7 @@ export interface paths {
         patch: operations["update_user_candidatus_api_v1_users__user_id__patch"];
         trace?: never;
     };
-    "/candidatus/api/v1/users/{user_id}/password-link": {
+    "/candidatus/api/v1/users/{user_id}/hand-over": {
         parameters: {
             query?: never;
             header?: never;
@@ -178,10 +202,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create Password Link
-         * @description Make a one-time link for choosing a password. It replaces any earlier link.
+         * Hand Over
+         * @description Give all candidates of someone whose access is off to someone else.
          */
-        post: operations["create_password_link_candidatus_api_v1_users__user_id__password_link_post"];
+        post: operations["hand_over_candidatus_api_v1_users__user_id__hand_over_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -241,7 +265,7 @@ export interface paths {
         };
         /**
          * List Tags
-         * @description List every tag.
+         * @description List the tags on candidates that you may open.
          */
         get: operations["list_tags_candidatus_api_v1_tags_get"];
         put?: never;
@@ -264,7 +288,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Tag
-         * @description Remove a tag from every candidate.
+         * @description Remove a tag from every candidate that you may change.
          */
         delete: operations["delete_tag_candidatus_api_v1_tags__tag_id__delete"];
         options?: never;
@@ -352,7 +376,7 @@ export interface paths {
         post?: never;
         /**
          * Erase Candidate
-         * @description Permanently delete a candidate for a privacy request. Administrators only.
+         * @description Permanently delete a candidate. Its owner may, and administrators who can open it.
          */
         delete: operations["erase_candidate_candidatus_api_v1_candidates__candidate_id__delete"];
         options?: never;
@@ -362,6 +386,46 @@ export interface paths {
          * @description Change the fields that are sent. Every change is logged with its old value.
          */
         patch: operations["update_candidate_candidatus_api_v1_candidates__candidate_id__patch"];
+        trace?: never;
+    };
+    "/candidatus/api/v1/candidates/{candidate_id}/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Share Candidate
+         * @description Let everyone who can sign in see or edit a candidate, or make it private. Owner only.
+         */
+        put: operations["share_candidate_candidatus_api_v1_candidates__candidate_id__sharing_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/candidates/{candidate_id}/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give Candidate
+         * @description Make someone else the owner. You can no longer open the candidate if it is private.
+         */
+        put: operations["give_candidate_candidatus_api_v1_candidates__candidate_id__owner_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/candidatus/api/v1/candidates/{candidate_id}/archive": {
@@ -1156,6 +1220,190 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/candidatus/api/v1/search/meaning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Meaning
+         * @description Whether searching by meaning is on, and which model does it.
+         */
+        get: operations["get_meaning_candidatus_api_v1_search_meaning_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/search/understand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Understand
+         * @description Turn a question into filters. Nothing is searched yet.
+         */
+        post: operations["understand_candidatus_api_v1_search_understand_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Searches
+         * @description Your saved searches, with how many candidates are new in each.
+         */
+        get: operations["list_searches_candidatus_api_v1_searches_get"];
+        put?: never;
+        /**
+         * Save Search
+         * @description Save a search under a name.
+         */
+        post: operations["save_search_candidatus_api_v1_searches_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/searches/{search_id}/opened": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Search
+         * @description Record that you looked, so new candidates are counted from now.
+         */
+        post: operations["open_search_candidatus_api_v1_searches__search_id__opened_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/searches/{search_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Search
+         * @description Delete one of your saved searches.
+         */
+        delete: operations["remove_search_candidatus_api_v1_searches__search_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Organizations
+         * @description Companies or schools of candidates you may open, and names that may be the same.
+         */
+        get: operations["list_organizations_candidatus_api_v1_organizations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/organizations/different": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Organizations Different
+         * @description Record that two similar names are different, so they are not suggested again.
+         */
+        post: operations["mark_organizations_different_candidatus_api_v1_organizations_different_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/organizations/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join Organizations
+         * @description Treat two names as one company or school in searches. Profiles keep their wording.
+         */
+        post: operations["join_organizations_candidatus_api_v1_organizations_join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/organizations/{organization_id}/separate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Separate Organization
+         * @description Undo joining: every name stands for itself again.
+         */
+        post: operations["separate_organization_candidatus_api_v1_organizations__organization_id__separate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1325,8 +1573,6 @@ export interface components {
             profile_summary?: string | null;
             /** Source */
             source?: string | null;
-            /** Owner Id */
-            owner_id?: string | null;
             /**
              * Contacts
              * @description Replaces the whole list; first of a kind is main.
@@ -1353,6 +1599,93 @@ export interface components {
             skills: string[];
             /** Note */
             note?: string | null;
+        };
+        /**
+         * CandidateFilters
+         * @description Search words and filters. All of them must match.
+         */
+        CandidateFilters: {
+            /**
+             * Q
+             * @description Words, "phrases", prefix*, AND, OR, NOT and (brackets).
+             */
+            q?: string | null;
+            /**
+             * About
+             * @description What to look for by meaning. Sent to the AI provider.
+             */
+            about?: string | null;
+            /** Title */
+            title?: string | null;
+            /**
+             * Past Titles
+             * @description Also look at earlier jobs' titles.
+             * @default true
+             */
+            past_titles: boolean;
+            /** Employer */
+            employer?: string | null;
+            /** Location */
+            location?: string | null;
+            /** Education */
+            education?: string | null;
+            /**
+             * Status
+             * @default []
+             */
+            status: components["schemas"]["Relationship"][];
+            /**
+             * Term
+             * @description Any chosen industry, function or level; every chosen skill or leadership.
+             * @default []
+             */
+            term: string[];
+            /**
+             * Tag
+             * @description Every chosen tag.
+             * @default []
+             */
+            tag: string[];
+            /** Owner */
+            owner?: string | null;
+            /**
+             * Scope
+             * @description Only your own, or only those that others share.
+             */
+            scope?: ("mine" | "shared") | null;
+            /** Min Years */
+            min_years?: number | null;
+            /**
+             * Board
+             * @default false
+             */
+            board: boolean;
+            /**
+             * Ma
+             * @default false
+             */
+            ma: boolean;
+            /** Added From */
+            added_from?: string | null;
+            /** Added To */
+            added_to?: string | null;
+            /** Contacted Since */
+            contacted_since?: string | null;
+            /**
+             * Not Contacted Since
+             * @description Last contact was before this date, or never.
+             */
+            not_contacted_since?: string | null;
+            /**
+             * Hide Archived
+             * @default false
+             */
+            hide_archived: boolean;
+            /**
+             * Sort
+             * @description Default: relevance, or newest first.
+             */
+            sort?: ("relevance" | "name" | "title" | "employer" | "added" | "last_contact") | null;
         };
         /**
          * CandidateOut
@@ -1395,8 +1728,16 @@ export interface components {
             profile_summary: string | null;
             /** Source */
             source: string | null;
-            owner: components["schemas"]["Person"] | null;
+            owner: components["schemas"]["Person"];
             creator: components["schemas"]["Person"] | null;
+            sharing: components["schemas"]["Sharing"];
+            /** Is Mine */
+            is_mine: boolean;
+            /**
+             * Can Edit
+             * @description Whether you may change this profile.
+             */
+            can_edit: boolean;
             /**
              * Created At
              * Format: date-time
@@ -1473,6 +1814,13 @@ export interface components {
             created_at: string;
             /** Archived At */
             archived_at: string | null;
+            /** Owner */
+            owner: string;
+            sharing: components["schemas"]["Sharing"];
+            /** Is Mine */
+            is_mine: boolean;
+            /** Evidence */
+            evidence: components["schemas"]["Evidence"][];
         };
         /**
          * CandidateUpdate
@@ -1509,8 +1857,6 @@ export interface components {
             profile_summary?: string | null;
             /** Source */
             source?: string | null;
-            /** Owner Id */
-            owner_id?: string | null;
             /**
              * Contacts
              * @description Replaces the whole list; first of a kind is main.
@@ -1825,6 +2171,11 @@ export interface components {
             second: components["schemas"]["Match"];
             /** Reason */
             reason: string;
+            /**
+             * Can Merge
+             * @description Only someone who owns both can merge them.
+             */
+            can_merge: boolean;
         };
         /**
          * EducationIn
@@ -1877,15 +2228,33 @@ export interface components {
          */
         EmployeeBand: "under_50" | "50_250" | "250_1000" | "1000_5000" | "over_5000";
         /**
+         * Evidence
+         * @description A quote from the record that shows why someone was found.
+         */
+        Evidence: {
+            /**
+             * Where
+             * @description Which part it is from; empty if the quote says so itself.
+             */
+            where: string;
+            /** Pieces */
+            pieces: components["schemas"]["Piece"][];
+        };
+        /**
          * ExportRequest
          * @description The list to export, as shown on screen.
          */
         ExportRequest: {
             /**
              * Q
-             * @description Words, "exact phrases", OR, and -excluded.
+             * @description Words, "phrases", prefix*, AND, OR, NOT and (brackets).
              */
             q?: string | null;
+            /**
+             * About
+             * @description What to look for by meaning. Sent to the AI provider.
+             */
+            about?: string | null;
             /** Title */
             title?: string | null;
             /**
@@ -1919,6 +2288,11 @@ export interface components {
             tag: string[];
             /** Owner */
             owner?: string | null;
+            /**
+             * Scope
+             * @description Only your own, or only those that others share.
+             */
+            scope?: ("mine" | "shared") | null;
             /** Min Years */
             min_years?: number | null;
             /**
@@ -1972,6 +2346,14 @@ export interface components {
             duplicates: number;
             /** Refused */
             refused: number;
+        };
+        /**
+         * HandedOver
+         * @description How many candidates changed owner.
+         */
+        HandedOver: {
+            /** Candidates */
+            candidates: number;
         };
         /**
          * History
@@ -2145,6 +2527,14 @@ export interface components {
          */
         ItemStatus: "waiting" | "reading" | "review" | "done" | "duplicate" | "failed" | "refused" | "skipped" | "cancelled";
         /**
+         * LinkIn
+         * @description The secret part of a one-time sign-in link.
+         */
+        LinkIn: {
+            /** Token */
+            token: string;
+        };
+        /**
          * ListColumn
          * @description A spreadsheet column, and the best guess of where it goes.
          */
@@ -2196,6 +2586,13 @@ export interface components {
             current_employer: string | null;
             /** Reason */
             reason: string;
+            /** Owner */
+            owner: string;
+            /**
+             * Can Edit
+             * @description Whether you may add details to this profile.
+             */
+            can_edit: boolean;
         };
         /**
          * Me
@@ -2214,6 +2611,34 @@ export interface components {
             role: components["schemas"]["Role"];
             /** Permissions */
             permissions: components["schemas"]["Permission"][];
+            /** @description How candidates you add are shared at first. */
+            default_sharing: components["schemas"]["Sharing"];
+        };
+        /**
+         * MeUpdate
+         * @description Your own preferences.
+         */
+        MeUpdate: {
+            default_sharing: components["schemas"]["Sharing"];
+        };
+        /**
+         * MeaningStatus
+         * @description Whether candidates can be found by meaning.
+         */
+        MeaningStatus: {
+            /** On */
+            on: boolean;
+            /** Provider */
+            provider: string;
+            /** Model */
+            model: string;
+            /**
+             * Waiting
+             * @description Candidates that cannot be found by meaning yet.
+             */
+            waiting: number;
+            /** @description The model that turns a question into filters. */
+            reader: components["schemas"]["Reader"];
         };
         /**
          * MergeIn
@@ -2231,7 +2656,7 @@ export interface components {
              * @description Where both have a value, use the other record's for these.
              * @default []
              */
-            take: ("first_name" | "middle_name" | "last_name" | "preferred_name" | "suffix" | "current_title" | "current_employer" | "career_status" | "location_city" | "location_state" | "location_country" | "preferred_location" | "relocation" | "relationship_status" | "profile_summary" | "source" | "owner_id")[];
+            take: ("first_name" | "middle_name" | "last_name" | "preferred_name" | "suffix" | "current_title" | "current_employer" | "career_status" | "location_city" | "location_state" | "location_country" | "preferred_location" | "relocation" | "relationship_status" | "profile_summary" | "source")[];
         };
         /**
          * MergeOut
@@ -2300,37 +2725,68 @@ export interface components {
          */
         NoteType: "general" | "career_interest" | "compensation" | "availability" | "relocation" | "interview" | "assessment" | "reference" | "client_feedback" | "follow_up" | "referral" | "confidential";
         /**
-         * PasswordChange
-         * @description Change your own password.
+         * OrganizationKind
+         * @description What an organization is to a candidate.
+         * @enum {string}
          */
-        PasswordChange: {
-            /** Current Password */
-            current_password: string;
-            /** New Password */
-            new_password: string;
-        };
+        OrganizationKind: "company" | "school";
         /**
-         * PasswordFromLink
-         * @description Choose a password with a one-time link.
+         * OrganizationOut
+         * @description A company or school.
          */
-        PasswordFromLink: {
-            /** Token */
-            token: string;
-            /** New Password */
-            new_password: string;
-        };
-        /**
-         * PasswordLinkOut
-         * @description A one-time link to hand to a person.
-         */
-        PasswordLinkOut: {
-            /** Token */
-            token: string;
+        OrganizationOut: {
             /**
-             * Expires At
-             * Format: date-time
+             * Id
+             * Format: uuid
              */
-            expires_at: string;
+            id: string;
+            /**
+             * Names
+             * @description Every wording on your candidates, most common first.
+             */
+            names: string[];
+            /**
+             * Distinct
+             * @description More than 1 if a person joined different names.
+             */
+            distinct: number;
+            /** Candidates */
+            candidates: number;
+        };
+        /**
+         * OrganizationPage
+         * @description One page of companies or schools.
+         */
+        OrganizationPage: {
+            /** Items */
+            items: components["schemas"]["OrganizationOut"][];
+            /** Alike */
+            alike: components["schemas"]["OrganizationPair"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /**
+         * OrganizationPair
+         * @description Two names that may be one company or school.
+         */
+        OrganizationPair: {
+            first: components["schemas"]["OrganizationOut"];
+            second: components["schemas"]["OrganizationOut"];
+        };
+        /**
+         * OwnerIn
+         * @description The person who will own a candidate.
+         */
+        OwnerIn: {
+            /**
+             * Owner Id
+             * Format: uuid
+             */
+            owner_id: string;
         };
         /**
          * Permission
@@ -2352,6 +2808,19 @@ export interface components {
             name: string;
             /** Is Active */
             is_active: boolean;
+        };
+        /**
+         * Piece
+         * @description A bit of a quote.
+         */
+        Piece: {
+            /** Text */
+            text: string;
+            /**
+             * Match
+             * @description True for the words that were looked for.
+             */
+            match: boolean;
         };
         /**
          * PositionIn
@@ -2475,6 +2944,14 @@ export interface components {
             fields: {
                 [key: string]: string;
             };
+        };
+        /**
+         * Question
+         * @description A question such as "CFOs in Texas who took a company public".
+         */
+        Question: {
+            /** Question */
+            question: string;
         };
         /**
          * Reader
@@ -2627,14 +3104,56 @@ export interface components {
             candidate_id?: string | null;
         };
         /**
-         * SignIn
-         * @description Sign-in details.
+         * SavedSearchIn
+         * @description A search to keep.
          */
-        SignIn: {
-            /** Email */
-            email: string;
-            /** Password */
-            password: string;
+        SavedSearchIn: {
+            /** Name */
+            name: string;
+            filters: components["schemas"]["CandidateFilters"];
+        };
+        /**
+         * SavedSearchOut
+         * @description A search that was kept.
+         */
+        SavedSearchOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            filters: components["schemas"]["CandidateFilters"];
+            /**
+             * New
+             * @description Candidates added since you last opened it; null if it searches by meaning.
+             */
+            new: number | null;
+        };
+        /**
+         * Sharing
+         * @description Who besides the owner can open a candidate.
+         * @enum {string}
+         */
+        Sharing: "private" | "view" | "edit";
+        /**
+         * SharingIn
+         * @description Who besides the owner may open a candidate.
+         */
+        SharingIn: {
+            sharing: components["schemas"]["Sharing"];
+        };
+        /**
+         * SignInOptions
+         * @description What the sign-in page can offer.
+         */
+        SignInOptions: {
+            /**
+             * Google
+             * @description False until the app has its Google id and secret.
+             */
+            google: boolean;
         };
         /**
          * SimilarResume
@@ -2726,6 +3245,34 @@ export interface components {
          */
         TextMethod: "embedded" | "ocr" | "mixed";
         /**
+         * TwoOrganizations
+         * @description Two companies, or two schools.
+         */
+        TwoOrganizations: {
+            /**
+             * First Id
+             * Format: uuid
+             */
+            first_id: string;
+            /**
+             * Second Id
+             * Format: uuid
+             */
+            second_id: string;
+        };
+        /**
+         * Understood
+         * @description What the AI made of a question.
+         */
+        Understood: {
+            filters: components["schemas"]["CandidateFilters"];
+            /**
+             * Left Out
+             * @description The part that needs searching by meaning, if that is off.
+             */
+            left_out: string | null;
+        };
+        /**
          * Uploaded
          * @description The result of an upload.
          */
@@ -2770,8 +3317,21 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Has Password */
-            has_password: boolean;
+            /**
+             * Has Signed In
+             * @description Whether they have used Google to sign in.
+             */
+            has_signed_in: boolean;
+            /**
+             * Candidates
+             * @description How many they own.
+             */
+            candidates: number;
+            /**
+             * Private Candidates
+             * @description How many of those only they can open.
+             */
+            private_candidates: number;
         };
         /**
          * UserUpdate
@@ -2805,7 +3365,95 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    sign_in_candidatus_api_v1_auth_sign_in_post: {
+    get_options_candidatus_api_v1_auth_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInOptions"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_google_candidatus_api_v1_auth_google_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    finish_google_candidatus_api_v1_auth_google_callback_get: {
+        parameters: {
+            query?: {
+                state?: string;
+                code?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                candidatus_google?: string;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    use_link_candidatus_api_v1_auth_link_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -2814,7 +3462,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SignIn"];
+                "application/json": components["schemas"]["LinkIn"];
             };
         };
         responses: {
@@ -2894,7 +3542,7 @@ export interface operations {
             };
         };
     };
-    change_password_candidatus_api_v1_auth_password_post: {
+    update_me_candidatus_api_v1_auth_me_patch: {
         parameters: {
             query?: never;
             header?: never;
@@ -2903,40 +3551,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PasswordChange"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Me"];
-                };
-            };
-            /** @description What went wrong */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    use_password_link_candidatus_api_v1_auth_password_link_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PasswordFromLink"];
+                "application/json": components["schemas"]["MeUpdate"];
             };
         };
         responses: {
@@ -3086,7 +3701,7 @@ export interface operations {
             };
         };
     };
-    create_password_link_candidatus_api_v1_users__user_id__password_link_post: {
+    hand_over_candidatus_api_v1_users__user_id__hand_over_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -3095,15 +3710,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnerIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PasswordLinkOut"];
+                    "application/json": components["schemas"]["HandedOver"];
                 };
             };
             /** @description What went wrong */
@@ -3304,8 +3923,10 @@ export interface operations {
     list_candidates_candidatus_api_v1_candidates_get: {
         parameters: {
             query?: {
-                /** @description Words, "exact phrases", OR, and -excluded. */
+                /** @description Words, "phrases", prefix*, AND, OR, NOT and (brackets). */
                 q?: string | null;
+                /** @description What to look for by meaning. Sent to the AI provider. */
+                about?: string | null;
                 title?: string | null;
                 /** @description Also look at earlier jobs' titles. */
                 past_titles?: boolean;
@@ -3318,6 +3939,8 @@ export interface operations {
                 /** @description Every chosen tag. */
                 tag?: string[];
                 owner?: string | null;
+                /** @description Only your own, or only those that others share. */
+                scope?: ("mine" | "shared") | null;
                 min_years?: number | null;
                 board?: boolean;
                 ma?: boolean;
@@ -3504,6 +4127,74 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CandidateOut"];
                 };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    share_candidate_candidatus_api_v1_candidates__candidate_id__sharing_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    give_candidate_candidatus_api_v1_candidates__candidate_id__owner_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description What went wrong */
             "4XX": {
@@ -4952,6 +5643,312 @@ export interface operations {
             header?: never;
             path: {
                 item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_meaning_candidatus_api_v1_search_meaning_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeaningStatus"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    understand_candidatus_api_v1_search_understand_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Question"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Understood"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_searches_candidatus_api_v1_searches_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearchOut"][];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    save_search_candidatus_api_v1_searches_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedSearchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearchOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    open_search_candidatus_api_v1_searches__search_id__opened_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                search_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_search_candidatus_api_v1_searches__search_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                search_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_organizations_candidatus_api_v1_organizations_get: {
+        parameters: {
+            query: {
+                kind: components["schemas"]["OrganizationKind"];
+                q?: string | null;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationPage"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    mark_organizations_different_candidatus_api_v1_organizations_different_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoOrganizations"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    join_organizations_candidatus_api_v1_organizations_join_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoOrganizations"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    separate_organization_candidatus_api_v1_organizations__organization_id__separate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: string;
             };
             cookie?: never;
         };

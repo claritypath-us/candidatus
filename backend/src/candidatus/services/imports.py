@@ -46,11 +46,11 @@ _status: ColumnElement[Any] = case(
 )
 
 
-def _has_match() -> ColumnElement[bool]:
+def _has_match(actor: Actor) -> ColumnElement[bool]:
     """Match items that wait for a check and may be about someone already here."""
     return and_(
         _status == ItemStatus.REVIEW.value,
-        or_(ImportItem.document_id.is_(None), identity.document_has_match()),
+        or_(ImportItem.document_id.is_(None), identity.document_has_match(actor)),
     )
 
 
@@ -77,10 +77,10 @@ def start(db: Session, actor: Actor, data: ImportCreate) -> ImportOut:
 
 
 def _find(db: Session, actor: Actor, import_id: UUID, *, lock: bool = False) -> ImportBatch:
-    """Find a batch that this person may work with."""
+    """Find one of this person's own batches."""
     actor.require(Permission.EDIT)
     batch = db.get(ImportBatch, import_id, with_for_update=lock, populate_existing=True)
-    if batch is None:
+    if batch is None or batch.created_by != actor.user.id:
         raise NotFoundError("That import does not exist.")
     return batch
 
@@ -197,7 +197,7 @@ def _unpack(archive: zipfile.ZipFile, entry: zipfile.ZipInfo, limit: int) -> byt
 # --- Progress -----------------------------------------------------------------
 
 
-def _outs(db: Session, batches: list[ImportBatch]) -> list[ImportOut]:
+def _outs(db: Session, actor: Actor, batches: list[ImportBatch]) -> list[ImportOut]:
     """Count what happened in some batches."""
     ids = [batch.id for batch in batches]
     joined = select(ImportItem.import_id).outerjoin(Document).where(ImportItem.import_id.in_(ids))
@@ -209,7 +209,7 @@ def _outs(db: Session, batches: list[ImportBatch]) -> list[ImportOut]:
         counts[key][ItemStatus(status)] = count
     flagged: dict[UUID, int] = dict(
         db.execute(
-            joined.add_columns(func.count()).where(_has_match()).group_by(ImportItem.import_id)
+            joined.add_columns(func.count()).where(_has_match(actor)).group_by(ImportItem.import_id)
         ).all()
     )
     return [
@@ -239,11 +239,11 @@ def get(db: Session, actor: Actor, import_id: UUID) -> ImportOut:
     Returns:
         How far it is.
     """
-    return _outs(db, [_find(db, actor, import_id)])[0]
+    return _outs(db, actor, [_find(db, actor, import_id)])[0]
 
 
 def latest(db: Session, actor: Actor) -> list[ImportOut]:
-    """List the latest batches, newest first.
+    """List your latest batches, newest first.
 
     Args:
         db: The current transaction.
@@ -255,11 +255,12 @@ def latest(db: Session, actor: Actor) -> list[ImportOut]:
     actor.require(Permission.EDIT)
     rows = db.scalars(
         select(ImportBatch)
+        .where(ImportBatch.created_by == actor.user.id)
         .options(joinedload(ImportBatch.author))
         .order_by(ImportBatch.created_at.desc())
         .limit(_MAX_BATCHES)
     )
-    return _outs(db, list(rows))
+    return _outs(db, actor, list(rows))
 
 
 def items(
@@ -290,25 +291,40 @@ def items(
         .outerjoin(Document, Document.id == ImportItem.document_id)
         .outerjoin(
             Candidate,
-            Candidate.id == func.coalesce(ImportItem.candidate_id, Document.candidate_id),
+            and_(
+                Candidate.id == func.coalesce(ImportItem.candidate_id, Document.candidate_id),
+                actor.sees(),
+            ),
         )
         .where(ImportItem.import_id == import_id)
     )
     if status:
         query = query.where(_status == status.value)
     if possible_duplicates:
-        query = query.where(_has_match())
+        query = query.where(_has_match(actor))
     total = db.scalar(
         select(func.count()).select_from(query.with_only_columns(ImportItem.id).subquery())
     )
     rows = db.execute(query.order_by(ImportItem.position).limit(_PAGE).offset((page - 1) * _PAGE))
     return ImportItemPage(
-        items=[_item(db, *row) for row in rows], total=total or 0, page=page, page_size=_PAGE
+        items=[
+            _item(db, actor, item=item, document=document, status=name, saved=saved)
+            for item, document, name, saved in rows
+        ],
+        total=total or 0,
+        page=page,
+        page_size=_PAGE,
     )
 
 
 def _item(
-    db: Session, item: ImportItem, document: Document | None, status: str, saved: Candidate | None
+    db: Session,
+    actor: Actor,
+    *,
+    item: ImportItem,
+    document: Document | None,
+    status: str,
+    saved: Candidate | None,
 ) -> ImportItemOut:
     """Describe one file or row."""
     result = ImportItemOut(
@@ -332,10 +348,10 @@ def _item(
         result.detail = " at ".join(part for part in job if part) or None
     if result.status == ItemStatus.REVIEW:
         if document:
-            result.matches, result.similar = identity.of_document(db, document.id)
+            result.matches, result.similar = identity.of_document(db, actor, document.id)
         elif item.data:
             row = CandidateCreate.model_validate(item.data)
-            result.matches = identity.people_like(db, row)
+            result.matches = identity.people_like(db, actor, row)
     return result
 
 
@@ -488,7 +504,7 @@ def add_waiting_rows() -> bool:
 def _add_row(db: Session, actor: Actor, item: ImportItem) -> None:
     """Add one row, unless the person may be here already."""
     data = CandidateCreate.model_validate(item.data)
-    if identity.people_like(db, data):
+    if identity.people_like(db, actor, data):
         item.status = ItemStatus.REVIEW
         return
     _finish_row(item, candidates.create(db, actor, data))
@@ -504,7 +520,12 @@ def _finish_row(item: ImportItem, candidate_id: UUID | None) -> None:
 def _row_to_check(db: Session, actor: Actor, item_id: UUID) -> ImportItem:
     """Find a row that waits for a decision."""
     actor.require(Permission.EDIT)
-    item = db.get(ImportItem, item_id, with_for_update=True)
+    item = db.scalar(
+        select(ImportItem)
+        .join(ImportBatch, ImportBatch.id == ImportItem.import_id)
+        .where(ImportItem.id == item_id, ImportBatch.created_by == actor.user.id)
+        .with_for_update(of=ImportItem)
+    )
     if item is None:
         raise NotFoundError("That row does not exist.")
     if item.status != ItemStatus.REVIEW or item.data is None:
@@ -528,7 +549,7 @@ def save_row(db: Session, actor: Actor, item_id: UUID, decision: RowDecision) ->
     if candidate_id is None:
         candidate_id = candidates.create(db, copier, data)
     else:
-        changes = candidates.fill(candidates.get(db, candidate_id), data)
+        changes = candidates.fill(candidates.get(db, actor, candidate_id), data)
         candidates.change(db, copier, candidate_id, changes)
         if data.note:
             notes.add(db, copier, candidate_id, NoteIn(content=data.note))

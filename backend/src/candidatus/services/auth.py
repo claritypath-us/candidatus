@@ -1,38 +1,23 @@
-"""Signing in, sessions, passwords and people."""
+"""Sessions, one-time sign-in links and people."""
 
 import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
-from functools import lru_cache
 from uuid import UUID
 
-from argon2 import PasswordHasher
-from argon2.exceptions import InvalidHashError, VerificationError
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from candidatus.access import Actor, Permission
 from candidatus.config import get_settings
-from candidatus.enums import Role
-from candidatus.errors import (
-    AppError,
-    ConflictError,
-    NotFoundError,
-    SignInError,
-    TooManyAttemptsError,
-)
-from candidatus.models import FailedLogin, LoginSession, PasswordLink, User
-from candidatus.schemas import UserCreate, UserUpdate
+from candidatus.enums import Role, Sharing
+from candidatus.errors import ConflictError, NotFoundError, SignInError
+from candidatus.models import Candidate, LoginSession, SignInLink, User
+from candidatus.schemas import MeUpdate, UserCreate, UserOut, UserUpdate
 from candidatus.services import audit
+from candidatus.services.google import Account
 
-_hasher = PasswordHasher()
 _SEEN_INTERVAL = timedelta(minutes=1)
-
-
-@lru_cache
-def _decoy_hash() -> str:
-    """Give unknown emails a hash to check, so they take as long as known ones."""
-    return _hasher.hash(secrets.token_urlsafe())
 
 
 def _hash_token(token: str) -> str:
@@ -40,46 +25,16 @@ def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def _password_matches(user: User | None, password: str) -> bool:
-    """Check a password in the same time whether or not the user exists."""
-    stored = user.password_hash if user else None
-    try:
-        _hasher.verify(stored or _decoy_hash(), password)
-    except (VerificationError, InvalidHashError):
-        return False
-    return stored is not None
-
-
 def _end_access(db: Session, user: User) -> None:
-    """Sign a person out everywhere and cancel their password link."""
+    """Sign a person out everywhere and cancel their sign-in link."""
     db.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
-    db.execute(delete(PasswordLink).where(PasswordLink.user_id == user.id))
+    db.execute(delete(SignInLink).where(SignInLink.user_id == user.id))
 
 
-def _set_password(db: Session, user: User, password: str) -> None:
-    """Store a new password and sign the person out everywhere."""
-    minimum = get_settings().auth.min_password_length
-    if len(password) < minimum:
-        raise AppError(f"Use at least {minimum} characters.")
-    user.password_hash = _hasher.hash(password)
-    _end_access(db, user)
-
-
-def _start_session(db: Session, user: User) -> str:
-    """Create a session and return the cookie value for it."""
-    token = secrets.token_urlsafe(32)
-    db.add(LoginSession(token_hash=_hash_token(token), user_id=user.id))
-    return token
-
-
-def _clear_expired(db: Session, now: datetime) -> None:
-    """Drop old sessions and old failed attempts."""
+def _start_session(db: Session, user: User, request_id: str) -> str:
+    """Create a session, log it, and return the cookie value for it."""
     settings = get_settings().auth
-    db.execute(
-        delete(FailedLogin).where(
-            FailedLogin.at < now - timedelta(minutes=settings.failed_login_minutes)
-        )
-    )
+    now = datetime.now(UTC)
     db.execute(
         delete(LoginSession).where(
             or_(
@@ -88,40 +43,45 @@ def _clear_expired(db: Session, now: datetime) -> None:
             )
         )
     )
+    token = secrets.token_urlsafe(32)
+    db.add(LoginSession(token_hash=_hash_token(token), user_id=user.id))
+    audit.record(db, Actor(user, request_id), "signed_in", "user", entity_id=user.id)
+    return token
 
 
-def sign_in(db: Session, email: str, password: str, request_id: str) -> tuple[str, User]:
-    """Check a password and start a session.
+def sign_in(db: Session, account: Account, request_id: str) -> str:
+    """Start a session for a Google account, if its owner was invited.
+
+    Google's permanent id decides who someone is. The address is used only the first time.
 
     Args:
         db: The current transaction.
-        email: Email address as typed.
-        password: Password as typed.
+        account: Who Google says it is.
         request_id: For the audit log.
 
     Returns:
-        The cookie value and the user.
+        The cookie value.
 
     Raises:
-        SignInError: If the details are wrong or the account is off.
-        TooManyAttemptsError: After too many wrong passwords.
+        SignInError: If nobody invited this address, or the account is off.
     """
-    settings = get_settings().auth
-    email = email.strip().lower()
-    _clear_expired(db, datetime.now(UTC))
-    failures = db.scalar(select(func.count()).where(FailedLogin.email == email)) or 0
-    if failures >= settings.max_failed_logins:
-        raise TooManyAttemptsError(
-            f"Too many wrong passwords. Try again in {settings.failed_login_minutes} minutes."
+    user = db.scalar(select(User).where(User.google_id == account.id))
+    if user is None:
+        user = db.scalar(
+            select(User)
+            .where(User.email == account.email, User.google_id.is_(None))
+            .with_for_update()
         )
-    user = db.scalar(select(User).where(User.email == email))
-    if not _password_matches(user, password) or user is None or not user.is_active:
-        db.add(FailedLogin(email=email))
-        db.commit()  # The error below would otherwise undo this.
-        raise SignInError("That email and password do not match.")
-    db.execute(delete(FailedLogin).where(FailedLogin.email == email))
-    audit.record(db, Actor(user, request_id), "signed_in", "user", entity_id=user.id)
-    return _start_session(db, user), user
+        if user is None:
+            raise SignInError(
+                "This Google account was not invited. Ask an administrator to add its address.",
+                "not_invited",
+            )
+        if user.is_active:
+            user.google_id = account.id
+    if not user.is_active:
+        raise SignInError("Your access is turned off. Ask an administrator.", "off")
+    return _start_session(db, user, request_id)
 
 
 def find_session(db: Session, token: str) -> User | None:
@@ -159,70 +119,115 @@ def sign_out(db: Session, token: str) -> None:
     db.execute(delete(LoginSession).where(LoginSession.token_hash == _hash_token(token)))
 
 
-def change_password(db: Session, actor: Actor, current: str, new: str) -> str:
-    """Change your own password.
+def create_link(db: Session, user: User) -> tuple[str, datetime]:
+    """Make a one-time sign-in link, replacing any earlier one. Only the command line does this.
 
     Args:
         db: The current transaction.
-        actor: The signed-in person.
-        current: Their current password.
-        new: The password they want.
-
-    Returns:
-        A new cookie value; every other session ends.
-
-    Raises:
-        AppError: If the current password is wrong or the new one is too short.
-    """
-    if not _password_matches(actor.user, current):
-        raise AppError("Your current password is not right.")
-    _set_password(db, actor.user, new)
-    audit.record(db, actor, "changed_password", "user", entity_id=actor.user.id)
-    return _start_session(db, actor.user)
-
-
-def use_link(db: Session, token: str, password: str, request_id: str) -> tuple[str, User]:
-    """Choose a password with a one-time link, and sign in.
-
-    Args:
-        db: The current transaction.
-        token: The secret part of the link.
-        password: The password they want.
-        request_id: For the audit log.
-
-    Returns:
-        The cookie value and the user.
-
-    Raises:
-        AppError: If the link is used, expired or wrong.
-    """
-    link = db.get(PasswordLink, _hash_token(token), with_for_update=True)
-    if link is None or link.expires_at < datetime.now(UTC) or not link.user.is_active:
-        raise AppError("This link has expired or was already used. Ask for a new one.")
-    user = link.user
-    _set_password(db, user, password)
-    db.execute(delete(FailedLogin).where(FailedLogin.email == user.email))
-    audit.record(db, Actor(user, request_id), "set_password", "user", entity_id=user.id)
-    return _start_session(db, user), user
-
-
-def create_link(db: Session, actor: Actor | None, user: User) -> tuple[str, datetime]:
-    """Make a one-time password link, replacing any earlier one.
-
-    Args:
-        db: The current transaction.
-        actor: The administrator, or None for the command line.
         user: Who the link is for.
 
     Returns:
         The secret part of the link and when it expires.
     """
     token = secrets.token_urlsafe(32)
-    expires = datetime.now(UTC) + timedelta(hours=get_settings().auth.link_hours)
-    db.execute(delete(PasswordLink).where(PasswordLink.user_id == user.id))
-    db.add(PasswordLink(token_hash=_hash_token(token), user_id=user.id, expires_at=expires))
-    audit.record(db, actor, "created_password_link", "user", entity_id=user.id)
+    expires = datetime.now(UTC) + timedelta(minutes=get_settings().auth.link_minutes)
+    db.execute(delete(SignInLink).where(SignInLink.user_id == user.id))
+    db.add(SignInLink(token_hash=_hash_token(token), user_id=user.id, expires_at=expires))
+    audit.record(db, None, "created_sign_in_link", "user", entity_id=user.id)
     return token, expires
+
+
+def use_link(db: Session, token: str, request_id: str) -> tuple[str, User]:
+    """Sign in with a one-time link.
+
+    Args:
+        db: The current transaction.
+        token: The secret part of the link.
+        request_id: For the audit log.
+
+    Returns:
+        The cookie value and the user.
+
+    Raises:
+        SignInError: If the link is used, expired or wrong.
+    """
+    link = db.get(SignInLink, _hash_token(token), with_for_update=True)
+    if link is None or link.expires_at < datetime.now(UTC) or not link.user.is_active:
+        raise SignInError("This link has expired or was already used. Make a new one.")
+    user = link.user
+    db.delete(link)
+    return _start_session(db, user, request_id), user
+
+
+def update_me(db: Session, actor: Actor, data: MeUpdate) -> User:
+    """Change your own preferences.
+
+    Args:
+        db: The current transaction.
+        actor: The signed-in person.
+        data: What they prefer.
+
+    Returns:
+        The changed user.
+    """
+    user = db.get_one(User, actor.user.id)
+    before = {"default_sharing": user.default_sharing}
+    user.default_sharing = data.default_sharing
+    changes = audit.difference(before, data.model_dump())
+    if changes:
+        audit.record(db, actor, "updated", "user", entity_id=user.id, changes=changes)
+    return user
+
+
+def people(db: Session) -> list[UserOut]:
+    """List accounts, with how many candidates each person owns but nothing about them.
+
+    Args:
+        db: The current transaction.
+
+    Returns:
+        Everyone, by name.
+    """
+    private = func.count().filter(Candidate.sharing == Sharing.PRIVATE)
+    owned = {
+        owner: (total, hidden)
+        for owner, total, hidden in db.execute(
+            select(Candidate.owner_id, func.count(), private)
+            .where(Candidate.merged_into_id.is_(None))
+            .group_by(Candidate.owner_id)
+        )
+    }
+    result = []
+    for user in db.scalars(select(User).order_by(User.name)):
+        total, hidden = owned.get(user.id, (0, 0))
+        result.append(
+            UserOut(
+                id=user.id,
+                name=user.name,
+                email=user.email,
+                role=user.role,
+                is_active=user.is_active,
+                created_at=user.created_at,
+                has_signed_in=user.google_id is not None,
+                candidates=total,
+                private_candidates=hidden,
+            )
+        )
+    return result
+
+
+def person(db: Session, user_id: UUID) -> UserOut:
+    """Describe one account to an administrator.
+
+    Args:
+        db: The current transaction.
+        user_id: Whose.
+
+    Returns:
+        The account.
+    """
+    db.flush()
+    return next(row for row in people(db) if row.id == user_id)
 
 
 def get_user(db: Session, user_id: UUID) -> User:
@@ -245,7 +250,7 @@ def get_user(db: Session, user_id: UUID) -> User:
 
 
 def create_user(db: Session, actor: Actor | None, data: UserCreate) -> User:
-    """Add a person. They cannot sign in until they use a password link.
+    """Invite a person. They can sign in with the Google account that has this address.
 
     Args:
         db: The current transaction.

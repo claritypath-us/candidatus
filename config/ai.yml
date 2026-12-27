@@ -14,6 +14,12 @@ local_reader:                 # used instead while there is no vault to get a ke
   provider: local
   model: gemma-4-26B-A4B-it-qat-UD-Q4_K_XL
 
+embedder:                     # searching by meaning; off while resumes are read locally
+  provider: deepinfra
+  model: BAAI/bge-m3          # must give 1024 numbers; profiles are sent again after a change
+  min_similarity: 0.45
+  max_drop: 0.08              # leave out people this much further away than the best match
+
 timeout_seconds: 600
 retries: 1
 max_input_characters: 32000   # with the answer, must fit the local model's 16k-token context
@@ -36,6 +42,7 @@ providers:
     parallel: 4
     route: deepinfra
     models_url: https://api.deepinfra.com/v1/openai/models
+    embeddings_url: https://api.deepinfra.com/v1/openai/embeddings
     key: KEY_DEEPINFRA
     preferred_models:          # listed first in Settings; the first is selected
       - google/gemma-3-4b-it

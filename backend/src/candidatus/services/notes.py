@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from candidatus.access import Actor, Permission
 from candidatus.enums import Role, Visibility
-from candidatus.errors import ConflictError, ForbiddenError, NotFoundError
+from candidatus.errors import ForbiddenError, NotFoundError
 from candidatus.models import AuditEntry, Candidate, Interaction, Note
 from candidatus.schemas import (
     ChangeOut,
@@ -22,15 +22,6 @@ from candidatus.services import audit, identity
 from candidatus.services.index import reindex
 
 _MAX_CHANGES = 500
-
-
-def _check_candidate(db: Session, candidate_id: UUID) -> None:
-    """Stop if the candidate does not exist, or is now part of another record."""
-    candidate = db.get(Candidate, candidate_id)
-    if candidate is None:
-        raise NotFoundError("That candidate does not exist.")
-    if candidate.merged_into_id:
-        raise ConflictError("This profile was merged into another one. Reload to see it.")
 
 
 def _check_visibility(actor: Actor, visibility: Visibility) -> None:
@@ -50,7 +41,7 @@ def add(db: Session, actor: Actor, candidate_id: UUID, data: NoteIn) -> None:
     """
     actor.require(Permission.EDIT)
     _check_visibility(actor, data.visibility)
-    _check_candidate(db, candidate_id)
+    actor.allow(db.get(Candidate, candidate_id), edit=True)
     note = Note(candidate_id=candidate_id, created_by=actor.user.id, **data.model_dump())
     db.add(note)
     db.flush()
@@ -97,6 +88,7 @@ def _own_note(db: Session, actor: Actor, note_id: UUID) -> Note:
     )
     if note is None or hidden:
         raise NotFoundError("That note does not exist.")
+    actor.allow(db.get(Candidate, note.candidate_id), edit=True)
     if note.created_by != actor.user.id and actor.user.role != Role.ADMIN:
         raise ForbiddenError("Only the author can change this note.")
     return note
@@ -123,8 +115,7 @@ def log_interaction(db: Session, actor: Actor, candidate_id: UUID, data: Interac
         candidate_id: Who it was with.
         data: What happened.
     """
-    actor.require(Permission.EDIT)
-    _check_candidate(db, candidate_id)
+    actor.allow(db.get(Candidate, candidate_id), edit=True)
     row = Interaction(candidate_id=candidate_id, created_by=actor.user.id, **data.model_dump())
     db.add(row)
     db.flush()
@@ -147,6 +138,7 @@ def remove_interaction(db: Session, actor: Actor, interaction_id: UUID) -> None:
     row = db.get(Interaction, interaction_id)
     if row is None:
         raise NotFoundError("That entry does not exist.")
+    actor.allow(db.get(Candidate, row.candidate_id), edit=True)
     if row.created_by != actor.user.id and actor.user.role != Role.ADMIN:
         raise ForbiddenError("Only the person who logged this can remove it.")
     db.delete(row)
@@ -166,7 +158,7 @@ def visible_notes(db: Session, actor: Actor, candidate_id: UUID) -> list[NoteOut
     Returns:
         The notes.
     """
-    _check_candidate(db, candidate_id)
+    actor.allow(db.get(Candidate, candidate_id))
     query = select(Note).where(Note.candidate_id == candidate_id).options(joinedload(Note.author))
     if not actor.can(Permission.RESTRICTED_NOTES):
         query = query.where(Note.visibility == Visibility.TEAM)
@@ -186,6 +178,7 @@ def history(db: Session, actor: Actor, candidate_id: UUID) -> History:
     Returns:
         Everything this person may see; only the latest changes if there are very many.
     """
+    actor.allow(db.get(Candidate, candidate_id))
     contact = db.scalars(
         select(Interaction)
         .where(Interaction.candidate_id == candidate_id)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Schemas } from './api';
 import { day, partial, period, today } from './format';
+import { blank, count, fill, read, write } from './filters';
 import { words } from './labels';
 import { buildTimeline, show } from './timeline';
 
@@ -43,5 +44,15 @@ describe('timeline', () => {
     expect(show(['a', 'b'])).toBe('a, b');
     expect([show(null), show([]), show(true)]).toEqual(['empty', 'empty', 'yes']);
     expect(words('owner_id')).toBe('Owner');
+  });
+});
+
+describe('filters', () => {
+  it('survive the address and a saved search', () => {
+    const saved = { q: 'cfo', about: null, past_titles: true, min_years: 10, status: ['active'], term: [], tag: [], board: true, scope: 'mine' } as unknown as Schemas['CandidateFilters'];
+    const filters = fill(saved);
+    expect(filters).toEqual({ ...blank(), q: 'cfo', min_years: '10', status: ['active'], board: true, scope: 'mine' });
+    expect(read(write(filters))).toEqual(filters);
+    expect(count(filters)).toBe(3); // Not the words, nor whose they are.
   });
 });

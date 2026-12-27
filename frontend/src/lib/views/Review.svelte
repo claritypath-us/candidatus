@@ -166,7 +166,7 @@
               <label class="tick"><input type="radio" name="who" checked={choice === one.target_id} onchange={() => one.target_id && decide(one.target_id)} /><span>{person?.id === one.target_id ? person.display_name : 'The profile you came from'}</span></label>
             {/if}
             {#each one.matches as match (match.id)}
-              <label class="tick py-1"><input type="radio" name="who" checked={choice === match.id} onchange={() => decide(match.id)} /><span class="min-w-0"><span class="font-medium">{match.display_name}</span> <span class="chip">{match.reason}</span><span class="hint block">{[match.current_title, match.current_employer].filter(Boolean).join(' at ') || 'No current job'}</span></span></label>
+              <label class="tick py-1"><input type="radio" name="who" disabled={!match.can_edit} checked={choice === match.id} onchange={() => decide(match.id)} /><span class="min-w-0"><span class="font-medium">{match.display_name}</span> <span class="chip">{match.reason}</span><span class="hint block">{[match.current_title, match.current_employer].filter(Boolean).join(' at ') || 'No current job'}{match.can_edit ? '' : `. ${match.owner} shares this profile for viewing only.`}</span></span></label>
             {/each}
             <label class="tick"><input type="radio" name="who" checked={choice === 'new'} onchange={() => decide('new')} /><span>Someone new</span></label>
           </fieldset>

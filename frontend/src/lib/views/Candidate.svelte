@@ -10,6 +10,7 @@
   import EducationForm from './EducationForm.svelte';
   import History from './History.svelte';
   import PositionForm from './PositionForm.svelte';
+  import Share from './Share.svelte';
 
   /** One candidate's page. `screen` is profile, history or edit. */
   interface Props { id: string; screen: string }
@@ -58,19 +59,19 @@
 
 {#snippet block(title: string, add: (() => void) | null, body: import('svelte').Snippet)}
   <section class="panel">
-    <div class="flex min-h-11 items-center justify-between gap-3"><h2>{title}</h2>{#if add && can('edit')}<button type="button" class="btn-quiet" aria-label="Add to {title.toLowerCase()}" onclick={add}>Add</button>{/if}</div>
+    <div class="flex min-h-11 items-center justify-between gap-3"><h2>{title}</h2>{#if add && person?.can_edit}<button type="button" class="btn-quiet" aria-label="Add to {title.toLowerCase()}" onclick={add}>Add</button>{/if}</div>
     {@render body()}
   </section>
 {/snippet}
 
 {#snippet tools(label: string, edit: () => void, path: string)}
-  {#if can('edit')}<div class="flex gap-5"><button type="button" class="link" aria-label="Edit {label}" onclick={edit}>Edit</button><button type="button" class="link" aria-label="Remove {label}" onclick={() => (asking = { path, name: label })}>Remove</button></div>{/if}
+  {#if person?.can_edit}<div class="flex gap-5"><button type="button" class="link" aria-label="Edit {label}" onclick={edit}>Edit</button><button type="button" class="link" aria-label="Remove {label}" onclick={() => (asking = { path, name: label })}>Remove</button></div>{/if}
 {/snippet}
 
 {#if problem}
   <p class="error" role="alert">{problem}</p><a class="link" href="#/candidates">Back to candidates</a>
 {:else if !person}<p class="text-muted">Loading…</p>
-{:else if screen === 'edit' && can('edit')}<CandidateForm {person} onsaved={(saved) => (person = saved)} />
+{:else if screen === 'edit' && person?.can_edit}<CandidateForm {person} onsaved={(saved) => (person = saved)} />
 {:else}
   <header class="mb-5">
     <div class="flex flex-wrap items-start justify-between gap-4">
@@ -79,10 +80,10 @@
         <p class="mt-1 text-lg wrap-anywhere">{[person.current_title, person.current_employer].filter(Boolean).join(' at ') || 'No current job'}</p>
         {#if place(person)}<p class="text-muted">{place(person)}</p>{/if}
       </div>
-      {#if can('edit')}<a class="btn" href="#/candidate/{id}/edit">Edit profile</a>{/if}
+      {#if person?.can_edit}<a class="btn" href="#/candidate/{id}/edit">Edit profile</a>{/if}
     </div>
     <div class="mt-3 flex flex-wrap items-center gap-2">
-      {#if can('edit')}
+      {#if person?.can_edit}
         <select class="w-auto!" aria-label="Relationship" value={person.relationship_status} onchange={(event) => { const status = event.currentTarget.value; void attempt(async () => { person = await api.patch<Person>(`/candidates/${id}`, { relationship_status: status }); }, 'Status saved.'); }}>{#each options(relationship) as [code, label] (code)}<option value={code}>{label}</option>{/each}</select>
       {:else}<span class="chip">{relationship[person.relationship_status]}</span>{/if}
       {#if person.archived_at}<span class="chip bg-[#e8e8e8]! text-muted!">Archived {day(person.archived_at)}</span>{/if}
@@ -97,7 +98,7 @@
     {/each}
   </nav>
 
-  {#if screen === 'history'}<History candidate={id} oncontact={load} />
+  {#if screen === 'history'}<History candidate={id} editable={person.can_edit} oncontact={load} />
   {:else}
     {const one = $derived(person)}
     <div class="grid items-start gap-6 xl:grid-cols-[1fr_20rem]">
@@ -144,6 +145,7 @@
       </div>
 
       <div class="min-w-0 space-y-6">
+        <Share person={one} onchanged={(saved) => (person = saved)} />
         <section class="panel">
           <h2 class="mb-2">Contact</h2>
           <dl class="space-y-2">
@@ -154,13 +156,13 @@
           </dl>
         </section>
         <section class="panel">
-          <div class="flex min-h-11 items-center justify-between gap-3"><h2>Resumes</h2>{#if can('edit')}<a class="btn-quiet" href="#/new?for={id}" aria-label="Add a resume">Add</a>{/if}</div>
+          <div class="flex min-h-11 items-center justify-between gap-3"><h2>Resumes</h2>{#if person?.can_edit}<a class="btn-quiet" href="#/new?for={id}" aria-label="Add a resume">Add</a>{/if}</div>
           <ul class="rows">
             {#each resumes as row, index (row.id)}
               <li class="py-2">
                 <a class="link wrap-anywhere" href={documentFile(row.id)} target="_blank" rel="noreferrer">{row.filename}</a>
                 <p class="hint">{row.document_date ? `From ${partial(row.document_date)}, uploaded` : 'Uploaded'} {day(row.uploaded_at)}{index === 0 && resumes.length > 1 ? ', newest' : ''}</p>
-                {#if can('archive')}<button type="button" class="link" aria-label="Remove {row.filename}" onclick={() => (asking = { resume: row.id, name: row.filename })}>Remove</button>{/if}
+                {#if one.can_edit && can('archive')}<button type="button" class="link" aria-label="Remove {row.filename}" onclick={() => (asking = { resume: row.id, name: row.filename })}>Remove</button>{/if}
               </li>
             {:else}<li class="text-muted">No resume yet.</li>{/each}
           </ul>
@@ -168,7 +170,7 @@
         <section class="panel">
           <h2 class="mb-2">Record</h2>
           <dl class="space-y-2">
-            {#each [['Career status', one.career_status && career[one.career_status]], ['Would relocate', one.relocation && relocation[one.relocation]], ['Preferred location', one.preferred_location], ['Owner', one.owner?.name], ['Source', one.source], ['Added', `${day(one.created_at)}${one.creator ? ` by ${one.creator.name}` : ''}`], ['Last changed', day(one.updated_at)], ['Last checked', one.last_verified_at ? day(one.last_verified_at) : 'Never']] as [label, value] (label)}
+            {#each [['Career status', one.career_status && career[one.career_status]], ['Would relocate', one.relocation && relocation[one.relocation]], ['Preferred location', one.preferred_location], ['Source', one.source], ['Added', `${day(one.created_at)}${one.creator ? ` by ${one.creator.name}` : ''}`], ['Last changed', day(one.updated_at)], ['Last checked', one.last_verified_at ? day(one.last_verified_at) : 'Never']] as [label, value] (label)}
               {#if value}<div><dt class="hint">{label}</dt><dd class="wrap-anywhere">{value}</dd></div>{/if}
             {/each}
           </dl>
@@ -176,15 +178,15 @@
             <h3 class="mt-4">Merged into this profile</h3>
             <ul class="rows">
               {#each one.merges as row (row.id)}
-                <li class="py-2"><p>{row.name}</p><p class="hint">{day(row.merged_at)} by {row.merged_by}</p>{#if row.can_undo && can('archive')}<button type="button" class="link" aria-label="Undo merging {row.name}" onclick={() => (asking = { merge: row.id, name: row.name })}>Undo</button>{/if}</li>
+                <li class="py-2"><p>{row.name}</p><p class="hint">{day(row.merged_at)} by {row.merged_by}</p>{#if row.can_undo && one.is_mine && can('archive')}<button type="button" class="link" aria-label="Undo merging {row.name}" onclick={() => (asking = { merge: row.id, name: row.name })}>Undo</button>{/if}</li>
               {/each}
             </ul>
           {/if}
           <div class="mt-4 flex flex-col items-start gap-2">
-            {#if can('edit')}<button type="button" class="btn-quiet" onclick={() => act('verify', 'Marked as checked today.')}>Mark as checked today</button>{/if}
-            {#if can('archive')}<a class="btn-quiet" href="#/merge/{id}">Merge with another profile</a>{/if}
-            {#if can('archive')}<button type="button" class="btn-quiet" onclick={() => (one.archived_at ? void act('restore', 'Restored.') : (asking = 'archive'))}>{one.archived_at ? 'Restore from archive' : 'Archive'}</button>{/if}
-            {#if can('delete')}<button type="button" class="link text-alert!" onclick={() => (asking = 'erase')}>Delete permanently</button>{/if}
+            {#if person?.can_edit}<button type="button" class="btn-quiet" onclick={() => act('verify', 'Marked as checked today.')}>Mark as checked today</button>{/if}
+            {#if one.is_mine && can('archive')}<a class="btn-quiet" href="#/merge/{id}">Merge with another profile</a>{/if}
+            {#if one.can_edit && can('archive')}<button type="button" class="btn-quiet" onclick={() => (one.archived_at ? void act('restore', 'Restored.') : (asking = 'archive'))}>{one.archived_at ? 'Restore from archive' : 'Archive'}</button>{/if}
+            {#if one.is_mine || can('delete')}<button type="button" class="link text-alert!" onclick={() => (asking = 'erase')}>Delete permanently</button>{/if}
           </div>
         </section>
       </div>

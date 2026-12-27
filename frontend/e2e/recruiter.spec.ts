@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { adminLink, fits, join, shot } from './helpers';
+import { adminLink, fits, join, shot, signInLink } from './helpers';
 
 test('a recruiter builds and searches the database', async ({ page, browser }) => {
   const problems: string[] = [];
@@ -112,22 +112,30 @@ test('a recruiter builds and searches the database', async ({ page, browser }) =
   await shot(page, '7-phone-profile');
   await page.setViewportSize({ width: 1280, height: 800 });
 
-  // A researcher joins by link and cannot see the confidential note.
+  // A researcher is invited, sees nobody until María is shared, and never the confidential note.
   await page.getByRole('link', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Add person' }).click();
+  await page.getByRole('button', { name: 'Invite someone' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Rae Researcher');
-  await page.getByLabel('Email').fill('rae@example.com');
+  await page.getByLabel('Gmail or Google Workspace address').fill('rae@example.com');
   await page.getByRole('dialog').getByRole('combobox').selectOption('researcher');
-  await page.getByRole('button', { name: 'Add and create link' }).click();
-  const link = await page.getByRole('textbox', { name: 'Password link' }).inputValue();
-  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Invite', exact: true }).click();
+  await expect(page.getByText('Rae Researcher', { exact: true })).toBeVisible();
   await shot(page, '8-settings');
   const other = await (await browser.newContext()).newPage();
-  await join(other, link);
+  await join(other, signInLink('rae@example.com'));
+  await expect(other.getByText('No candidates yet')).toBeVisible();
+  await page.goto('#/');
+  await page.getByRole('link', { name: /María Santos/ }).first().click();
+  await page.getByLabel('Who can open this').selectOption('view');
+  await page.getByRole('dialog').getByRole('button', { name: 'Share' }).click();
+  await expect(page.getByText('Everyone here can look at this profile now.')).toBeVisible();
   await other.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Candidates' }).click();
   await expect(other.getByRole('heading', { name: 'Candidates' })).toBeVisible();
   await expect(other.getByRole('button', { name: 'Export' })).toHaveCount(0);
   await other.getByRole('link', { name: 'María Santos' }).click();
+  await expect(other.getByRole('heading', { name: 'María Santos' })).toBeVisible();
+  await expect(other.getByText('You can look, but not edit.')).toBeVisible();
+  await expect(other.getByRole('link', { name: 'Edit profile' })).toHaveCount(0);
   await other.getByRole('link', { name: 'Notes and history' }).click();
   await expect(other.getByText('Met at the Atlanta finance dinner')).toBeVisible();
   await expect(other.getByText('Would move for a CEO seat')).toHaveCount(0);

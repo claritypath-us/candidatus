@@ -46,7 +46,6 @@ def test_create_with_everything(admin, add, term):
         {"contacts": [{"kind": "email", "value": "nope"}]},
         {"contacts": [{"kind": "website", "value": "javascript:alert(1)"}]},
         {"relationship_status": "archived"},
-        {"owner_id": "00000000-0000-0000-0000-000000000000"},
         {"term_ids": ["00000000-0000-0000-0000-000000000000"]},
         {"nickname": "unknown field"},
     ],
@@ -146,7 +145,7 @@ def test_erase_removes_personal_data_but_not_the_fact(admin, add, db):
     assert all(entry.changes == {} for entry in entries)
 
 
-def test_notes_belong_to_their_author(admin, join, add):
+def test_notes_belong_to_their_author(admin, join, share_all, add):
     path = f"/candidates/{add()['id']}/notes"
     recruiter, researcher = join("recruiter"), join("researcher")
     researcher.post(path, json={"content": "First"})

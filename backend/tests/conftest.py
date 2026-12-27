@@ -16,7 +16,6 @@ os.environ["CANDIDATUS_DATABASE_URL"] = (
 
 import pytest
 import samples
-from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -32,7 +31,6 @@ from candidatus.services import ai, auth
 
 BASE = "http://testserver/candidatus/api/v1"
 TEXT = samples.TEXT.encode()
-PASSWORD = "correct horse battery"
 
 
 @pytest.fixture(scope="session")
@@ -45,8 +43,6 @@ def app():
     migrate()
     with get_engine().begin() as connection:
         connection.execute(text("CREATE TABLE starting_terms AS SELECT id FROM terms"))
-    # Real password hashing is slow on purpose; tests only need the same format.
-    auth._hasher = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
     return create_app()
 
 
@@ -79,9 +75,9 @@ def join(app):
             user = auth.create_user(
                 session, None, UserCreate(email=email, name=role.title(), role=Role(role))
             )
-            token, _ = auth.create_link(session, None, user)
+            token, _ = auth.create_link(session, user)
         client = TestClient(app, base_url=BASE)
-        reply = client.post("/auth/password-link", json={"token": token, "new_password": PASSWORD})
+        reply = client.post("/auth/link", json={"token": token})
         assert reply.status_code == 200, reply.text
         client.user_id = reply.json()["id"]
         return client
@@ -92,6 +88,12 @@ def join(app):
 @pytest.fixture
 def admin(join):
     return join("admin")
+
+
+@pytest.fixture
+def share_all(admin):
+    """Let everyone edit what the administrator adds from now on."""
+    assert admin.patch("/auth/me", json={"default_sharing": "edit"}).is_success
 
 
 @pytest.fixture
@@ -166,6 +168,6 @@ def scan(admin, upload, model):
     def make(*args, **kwargs):
         document = upload(*args, **kwargs)["document"]
         assert worker.run_one()
-        return admin.get(f"/documents/{document['id']}").json()
+        return kwargs.get("client", admin).get(f"/documents/{document['id']}").json()
 
     return make

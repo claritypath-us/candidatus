@@ -4,6 +4,7 @@ from datetime import date, datetime
 from typing import Any, ClassVar
 from uuid import UUID, uuid4
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
@@ -33,10 +34,13 @@ from candidatus.enums import (
     InteractionType,
     ItemStatus,
     NoteType,
+    OrganizationKind,
+    PassageKind,
     Relationship,
     Relocation,
     RevenueBand,
     Role,
+    Sharing,
     TermKind,
     TextMethod,
     Verification,
@@ -45,9 +49,9 @@ from candidatus.enums import (
 
 _CODES = (
     CareerStatus, ChangeSource, ContactKind, Direction, DocumentStatus, EmployeeBand,
-    IdentityKind, ImportState, InteractionType, ItemStatus, NoteType, Relationship, Relocation,
-    RevenueBand, Role, TermKind, TextMethod,
-    Verification, Visibility,
+    IdentityKind, ImportState, InteractionType, ItemStatus, NoteType, OrganizationKind,
+    PassageKind, Relationship, Relocation,
+    RevenueBand, Role, Sharing, TermKind, TextMethod, Verification, Visibility,
 )  # fmt: skip
 
 
@@ -81,7 +85,9 @@ class User(Base):
     email: Mapped[str] = mapped_column(unique=True)
     name: Mapped[str]
     role: Mapped[Role]
-    password_hash: Mapped[str | None]
+    # Google's permanent id for the account, known after the first sign-in.
+    google_id: Mapped[str | None] = mapped_column(unique=True)
+    default_sharing: Mapped[Sharing] = mapped_column(default=Sharing.PRIVATE)
     is_active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
@@ -98,25 +104,15 @@ class LoginSession(Base):
     user: Mapped[User] = relationship()
 
 
-class PasswordLink(Base):
-    """A one-time link for choosing a password. Only a hash of it is stored."""
+class SignInLink(Base):
+    """A one-time link that signs someone in without Google. Only a hash of it is stored."""
 
-    __tablename__ = "password_links"
+    __tablename__ = "sign_in_links"
 
     token_hash: Mapped[str] = mapped_column(primary_key=True)
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
     expires_at: Mapped[datetime]
     user: Mapped[User] = relationship()
-
-
-class FailedLogin(Base):
-    """A wrong password, kept briefly to slow down guessing."""
-
-    __tablename__ = "failed_logins"
-
-    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    email: Mapped[str] = mapped_column(index=True)
-    at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class Term(Base):
@@ -143,6 +139,48 @@ class Tag(Base):
     normalized_name: Mapped[str] = mapped_column(unique=True)
 
 
+class Organization(Base):
+    """A company or school. Its name is shown as candidates have it, so it is not kept here."""
+
+    __tablename__ = "organizations"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    kind: Mapped[OrganizationKind]
+
+
+class OrganizationName(Base):
+    """One spelling of an organization, reduced by ``text.organization_key``."""
+
+    __tablename__ = "organization_names"
+    __table_args__ = (
+        Index(
+            "ix_organization_names_key_trgm",
+            "key",
+            postgresql_using="gin",
+            postgresql_ops={"key": "gin_trgm_ops"},
+        ),
+    )
+
+    kind: Mapped[OrganizationKind] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(primary_key=True)
+    organization_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+
+
+class DifferentOrganizations(Base):
+    """Two organizations with similar names that someone has checked and found to be different."""
+
+    __tablename__ = "different_organizations"
+
+    first_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), primary_key=True
+    )
+    second_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+
+
 class Candidate(Base):
     """One person, with one permanent id."""
 
@@ -167,6 +205,10 @@ class Candidate(Base):
     normalized_name: Mapped[str]
     current_title: Mapped[str | None]
     current_employer: Mapped[str | None]
+    # Set when the candidate is reindexed, like the two others that point to organizations.
+    current_company_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("organizations.id"), index=True
+    )
     career_status: Mapped[CareerStatus | None]
     location_city: Mapped[str | None]
     location_state: Mapped[str | None]
@@ -176,7 +218,8 @@ class Candidate(Base):
     relationship_status: Mapped[Relationship] = mapped_column(index=True)
     profile_summary: Mapped[str | None]
     source: Mapped[str | None]
-    owner_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
+    owner_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    sharing: Mapped[Sharing] = mapped_column(default=Sharing.PRIVATE)
     created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -188,7 +231,7 @@ class Candidate(Base):
         ForeignKey("candidates.id", ondelete="CASCADE"), index=True
     )
 
-    owner: Mapped[User | None] = relationship(foreign_keys=[owner_id])
+    owner: Mapped[User] = relationship(foreign_keys=[owner_id])
     creator: Mapped[User | None] = relationship(foreign_keys=[created_by])
     contacts: Mapped[list["Contact"]] = relationship(
         order_by="Contact.position", cascade="all, delete-orphan", passive_deletes=True
@@ -246,6 +289,7 @@ class Position(Base):
         ForeignKey("candidates.id", ondelete="CASCADE"), index=True
     )
     employer: Mapped[str]
+    company_id: Mapped[UUID | None] = mapped_column(ForeignKey("organizations.id"), index=True)
     title: Mapped[str]
     function_id: Mapped[UUID | None] = mapped_column(ForeignKey("terms.id"))
     industry_id: Mapped[UUID | None] = mapped_column(ForeignKey("terms.id"))
@@ -278,6 +322,7 @@ class Education(Base):
     )
     is_certification: Mapped[bool] = mapped_column(default=False)
     institution: Mapped[str | None]
+    school_id: Mapped[UUID | None] = mapped_column(ForeignKey("organizations.id"), index=True)
     degree: Mapped[str | None]
     field_of_study: Mapped[str | None]
     graduation_year: Mapped[int | None]
@@ -373,9 +418,10 @@ class Document(Base):
     filename: Mapped[str]
     mime_type: Mapped[str]
     file_size: Mapped[int]
-    sha256: Mapped[str] = mapped_column(unique=True)
+    # Not unique: two people may each hold the same file privately.
+    sha256: Mapped[str] = mapped_column(index=True)
     document_date: Mapped[str | None]
-    uploaded_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    uploaded_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"), index=True)
     uploaded_at: Mapped[datetime] = mapped_column(server_default=func.now())
     reviewed_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
     reviewed_at: Mapped[datetime | None]
@@ -534,6 +580,50 @@ class CandidateSearch(Base):
     )
 
 
+DIMENSIONS = 1024
+
+
+class Passage(Base):
+    """A part of a profile, for searching by meaning and for showing why someone was found.
+
+    Notes and contact details are never part of a passage, because passages go to the AI provider.
+    """
+
+    __tablename__ = "candidate_passages"
+    __table_args__ = (
+        Index(
+            "ix_candidate_passages_embedding",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    candidate_id: Mapped[UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[PassageKind]
+    heading: Mapped[str]
+    text: Mapped[str]
+    # Empty until the model has read it, or when another model has taken over.
+    embedding: Mapped[Any | None] = mapped_column(Vector(DIMENSIONS))
+    model: Mapped[str | None] = mapped_column(index=True)
+
+
+class SavedSearch(Base):
+    """A search someone wants to repeat."""
+
+    __tablename__ = "saved_searches"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str]
+    filters: Mapped[dict[str, Any]]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    opened_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class CandidateView(Base):
     """When someone last opened a candidate."""
 
@@ -549,7 +639,7 @@ class CandidateView(Base):
 
 
 class AuditEntry(Base):
-    """One recorded change. Never holds note text or passwords."""
+    """One recorded change. Never holds note text."""
 
     __tablename__ = "audit_log"
     __table_args__ = (Index(None, "candidate_id", "at"),)

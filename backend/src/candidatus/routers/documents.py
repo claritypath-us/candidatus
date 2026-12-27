@@ -74,7 +74,7 @@ def approve_document(
     db: Db, actor: Me, document_id: UUID, data: schemas.ResumeApproval
 ) -> schemas.CandidateOut:
     """Save the checked details to a new or an existing candidate."""
-    return candidates.profile(db, documents.approve(db, actor, document_id, data))
+    return candidates.profile(db, actor, documents.approve(db, actor, document_id, data))
 
 
 @router.delete("/documents/{document_id}", status_code=204)
@@ -84,9 +84,9 @@ def remove_document(db: Db, actor: Me, document_id: UUID) -> None:
 
 
 @router.get("/candidates/{candidate_id}/documents")
-def list_candidate_documents(db: Db, _: Me, candidate_id: UUID) -> list[schemas.DocumentOut]:
+def list_candidate_documents(db: Db, actor: Me, candidate_id: UUID) -> list[schemas.DocumentOut]:
     """A candidate's resumes, newest first."""
-    return documents.of_candidate(db, candidate_id)
+    return documents.of_candidate(db, actor, candidate_id)
 
 
 @router.get("/ai")

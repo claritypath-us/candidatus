@@ -118,7 +118,7 @@
           {#if row.error}<p class="error wrap-anywhere">{row.error}</p>{/if}
           {#each row.matches as match (match.id)}
             <div class="flex flex-wrap items-center gap-x-3"><span class="chip">{match.reason}</span><a class="link" href="#/candidate/{match.id}">{match.display_name}</a><span class="hint">{[match.current_title, match.current_employer].filter(Boolean).join(' at ')}</span>
-              {#if now.is_list}<button type="button" class="btn-quiet" disabled={working} aria-label="Same person: fill gaps on {match.display_name}" onclick={() => decide(row, 'save', { candidate_id: match.id }, `Gaps filled on ${match.display_name}.`)}>Same person</button>{/if}
+              {#if now.is_list && match.can_edit}<button type="button" class="btn-quiet" disabled={working} aria-label="Same person: fill gaps on {match.display_name}" onclick={() => decide(row, 'save', { candidate_id: match.id }, `Gaps filled on ${match.display_name}.`)}>Same person</button>{/if}
             </div>
           {/each}
           {#each row.similar as other (other.id)}<div class="flex flex-wrap items-center gap-x-3"><span class="chip">{other.reason}</span><span class="hint wrap-anywhere">{other.filename}, also waiting</span></div>{/each}

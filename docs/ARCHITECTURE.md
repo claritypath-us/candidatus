@@ -24,7 +24,11 @@ browser ── /candidatus/          pages (frontend/dist)
 - **Search text is rebuilt with every change**, in the same transaction, in `candidate_search`. It
   has two versions, with and without restricted notes. Accents are removed and `M&A` becomes one word
   on both sides.
-- **PostgreSQL full-text search now, pgvector later.** The extension is already installed.
+- **Words by full-text search, meaning by pgvector.** Filters and visibility apply to both. A thread
+  fills in vectors after each change, so saving never waits for the AI.
+- **A question becomes filters that a person can see and change.** Filters the question does not state
+  are dropped in code (`services/questions.py`), because every filter must match.
+- **Who may open what is decided in one place**, `Actor` in `access.py`.
 - **The address holds the search**, so Back, reload and bookmarks work.
 - **Resumes are read by a thread inside the app** (`worker.py`), with the line in PostgreSQL. No
   database connection is held while the AI works.

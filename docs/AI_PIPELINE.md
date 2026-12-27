@@ -1,6 +1,6 @@
 # AI
 
-AI reads resumes; it never saves anything. A person approves every profile.
+AI reads resumes and search questions; it never saves anything. A person approves every profile.
 
 ```
 upload → waiting in line → text (own text, or OCR) → AI draft → checks → a person approves → saved
@@ -27,6 +27,12 @@ administrator's explicit agreement. Setup is in the README. Tokens and times are
 
 Measured on 2026-12-26 with invented resumes and local Gemma 4 26B: 33 to 72 seconds each, all jobs,
 dates and degrees right; it missed a board seat, which the "not used" list showed. This is a spot
-check, not the evaluation set that the spec asks for. DeepInfra has not been tried with a real key.
+check, not the evaluation set that the spec asks for. On DeepInfra, with one invented resume, DeepSeek
+V4 Flash was better than Gemma 3 4B, which invented company sizes and missed an achievement.
 
-Milestone 5 needs an embedding model; llama.cpp listed none.
+## Search by meaning
+
+Summaries, jobs, education and categories are cut into passages and turned into vectors by
+`BAAI/bge-m3` at DeepInfra; notes and contact details never are. It is off while resumes are read
+locally. `min_similarity` and `max_drop` in `config/ai.yml` decide who is close enough. With 8 invented
+people, right answers scored 0.50 to 0.59 and nonsense at most 0.41.

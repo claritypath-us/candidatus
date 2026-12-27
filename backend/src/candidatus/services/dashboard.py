@@ -34,21 +34,28 @@ def summary(db: Session, actor: Actor) -> Dashboard:
             func.count().filter(Candidate.archived_at.is_not(None)),
         )
         .select_from(Candidate)
-        .where(Candidate.merged_into_id.is_(None))
+        .where(Candidate.merged_into_id.is_(None), actor.sees())
     ).one()
     waiting = db.scalar(
-        select(func.count()).select_from(Document).where(Document.status != DocumentStatus.DONE)
+        select(func.count())
+        .select_from(Document)
+        .where(Document.status != DocumentStatus.DONE, Document.uploaded_by == actor.user.id)
     )
     viewed = db.execute(
         select(Candidate, CandidateView.viewed_at)
         .join(CandidateView, CandidateView.candidate_id == Candidate.id)
-        .where(CandidateView.user_id == actor.user.id, Candidate.merged_into_id.is_(None))
+        .where(
+            CandidateView.user_id == actor.user.id,
+            Candidate.merged_into_id.is_(None),
+            actor.sees(),
+        )
         .order_by(CandidateView.viewed_at.desc())
         .limit(_LIST_SIZE)
     )
     changes = (
         select(AuditEntry, Candidate.display_name)
         .join(Candidate, Candidate.id == AuditEntry.candidate_id)
+        .where(actor.sees())
         .options(joinedload(AuditEntry.user))
         .order_by(AuditEntry.at.desc())
         .limit(_LIST_SIZE)

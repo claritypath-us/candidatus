@@ -61,7 +61,7 @@ def _cells(person: Candidate, contacted: date | None) -> dict[str, str]:
             for row in person.education
         ),
         "tags": "; ".join(tag.name for tag in person.tags),
-        "owner": person.owner.name if person.owner else None,
+        "owner": person.owner.name,
         "source": person.source,
         "last_contact": contacted.isoformat() if contacted else None,
         "added": person.created_at.astimezone(UTC).date().isoformat(),

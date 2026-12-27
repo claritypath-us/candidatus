@@ -14,7 +14,7 @@ class NotFoundError(AppError):
 
 
 class ForbiddenError(AppError):
-    """The person's role does not allow this."""
+    """The person's role, or the record's owner, does not allow this."""
 
     status = 403
 
@@ -26,12 +26,16 @@ class ConflictError(AppError):
 
 
 class SignInError(AppError):
-    """The person is not signed in, or the details were wrong."""
+    """The person is not signed in, or could not be. The sign-in page explains ``code``."""
 
     status = 401
 
+    def __init__(self, message: str, code: str = "failed") -> None:
+        """Describe the problem.
 
-class TooManyAttemptsError(AppError):
-    """Too many wrong passwords."""
-
-    status = 429
+        Args:
+            message: What went wrong.
+            code: One of the codes the sign-in page knows.
+        """
+        super().__init__(message)
+        self.code = code

@@ -23,7 +23,8 @@ variable in `.env.example`.
 2. Set `CANDIDATUS_DATABASE_URL`, and `CANDIDATUS_DATABASE_PREPARED_STATEMENTS=false` on Supabase's
    transaction pooler. Keep the values in edgevault.
 3. Run the same image, or serve `candidatus.main:create_app` as a Modal ASGI app.
-4. Follow "Before putting it on the internet" in [SECURITY.md](SECURITY.md).
+4. Set `CANDIDATUS_PUBLIC_URL`, and register the new redirect URI with Google (see the README).
+5. Follow "Before putting it on the internet" in [SECURITY.md](SECURITY.md).
 
 Uploads are held in `/tmp` while they arrive. In Docker that is memory, so a 500 MB ZIP needs that much
 free. Cloudflare's free plan refuses requests over 100 MB: split larger ZIP files there.

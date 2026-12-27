@@ -6,15 +6,14 @@ from datetime import UTC, datetime
 from pathlib import PurePath
 from uuid import UUID
 
-from sqlalchemy import delete, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from candidatus.access import Actor, Permission
 from candidatus.config import get_settings
 from candidatus.enums import ChangeSource, DocumentStatus
 from candidatus.errors import AppError, ConflictError, NotFoundError
-from candidatus.models import Document, DocumentFile
+from candidatus.models import Candidate, Document, DocumentFile
 from candidatus.schemas import (
     CandidateCreate,
     DocumentDetail,
@@ -53,7 +52,7 @@ def upload(
     """
     actor.require(Permission.EDIT)
     if target_id:
-        candidates.get(db, target_id)
+        candidates.get(db, actor, target_id, edit=True)
     document, duplicate = store(db, actor, filename, content, target_id=target_id)
     return Uploaded(document=DocumentOut.model_validate(document), duplicate=duplicate)
 
@@ -67,7 +66,7 @@ def store(
     target_id: UUID | None = None,
     import_id: UUID | None = None,
 ) -> tuple[Document, bool]:
-    """Check and store one file, unless an exact copy is already here.
+    """Check and store one file, unless this person can already see an exact copy.
 
     Args:
         db: The current transaction.
@@ -91,44 +90,53 @@ def store(
     # Browsers send only a name, but nothing stops other programs from sending a path.
     name = PurePath(filename.replace("\\", "/")).name
     name = "".join(char for char in name if char.isprintable())[-_MAX_NAME:] or "resume"
-    values = {
-        "filename": name,
-        "mime_type": reading.detect(name, content),
-        "file_size": len(content),
-        "sha256": hashlib.sha256(content).hexdigest(),
-        "target_id": target_id,
-        "import_id": import_id,
-        "uploaded_by": actor.user.id,
-        "status": DocumentStatus.QUEUED,
-        "attempts": 0,
-    }
-    new_id = db.scalar(
-        insert(Document)
-        .values(**values)
-        .on_conflict_do_nothing(index_elements=[Document.sha256])
-        .returning(Document.id)
+    kind = reading.detect(name, content)
+    digest = hashlib.sha256(content).hexdigest()
+    # The same person sending the same file twice at once must wait for the first to finish.
+    db.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"{actor.user.id}{digest}"))))
+    # A copy that is private to someone else is not mentioned; this person gets their own.
+    same = db.scalar(
+        select(Document)
+        .where(Document.sha256 == digest, actor.sees_document())
+        .order_by(Document.uploaded_at)
+        .limit(1)
     )
-    if new_id is None:
-        same = db.scalars(select(Document).where(Document.sha256 == values["sha256"])).one()
+    if same:
         return same, True
-    db.add(DocumentFile(document_id=new_id, content=content))
+    document = Document(
+        filename=name,
+        mime_type=kind,
+        file_size=len(content),
+        sha256=digest,
+        target_id=target_id,
+        import_id=import_id,
+        uploaded_by=actor.user.id,
+        status=DocumentStatus.QUEUED,
+    )
+    db.add(document)
+    db.flush()
+    db.add(DocumentFile(document_id=document.id, content=content))
     # The file name can hold a person's name, so it is logged only once it belongs to a
     # candidate, where erasing them clears it.
-    audit.record(db, actor, "uploaded", "document", entity_id=new_id)
+    audit.record(db, actor, "uploaded", "document", entity_id=document.id)
     db.flush()
-    return db.get_one(Document, new_id), False
+    db.refresh(document)
+    return document, False
 
 
 def _get(db: Session, actor: Actor, document_id: UUID, *, lock: bool = False) -> Document:
     """Find a document that this person may see."""
-    document = db.get(Document, document_id, with_for_update=lock, populate_existing=True)
-    if document is None or not (document.candidate_id or actor.can(Permission.EDIT)):
+    query = select(Document).where(Document.id == document_id, actor.sees_document())
+    if lock:
+        query = query.with_for_update()
+    document = db.scalar(query.execution_options(populate_existing=True))
+    if document is None:
         raise NotFoundError("That resume does not exist. Someone may have removed it.")
     return document
 
 
 def queue(db: Session, actor: Actor) -> ResumeQueue:
-    """List single resumes that are not on a candidate's record yet, newest first.
+    """List your own single resumes that are not on a candidate's record yet, newest first.
 
     Resumes in a batch are listed with their batch instead.
 
@@ -142,7 +150,11 @@ def queue(db: Session, actor: Actor) -> ResumeQueue:
     actor.require(Permission.EDIT)
     rows = db.scalars(
         select(Document)
-        .where(Document.status != DocumentStatus.DONE, Document.import_id.is_(None))
+        .where(
+            Document.status != DocumentStatus.DONE,
+            Document.import_id.is_(None),
+            Document.uploaded_by == actor.user.id,
+        )
         .order_by(Document.uploaded_at.desc())
     )
     return ResumeQueue(
@@ -152,16 +164,18 @@ def queue(db: Session, actor: Actor) -> ResumeQueue:
     )
 
 
-def of_candidate(db: Session, candidate_id: UUID) -> list[DocumentOut]:
+def of_candidate(db: Session, actor: Actor, candidate_id: UUID) -> list[DocumentOut]:
     """List a candidate's resumes, newest first.
 
     Args:
         db: The current transaction.
+        actor: The signed-in person.
         candidate_id: Whose.
 
     Returns:
         Every version that was approved.
     """
+    actor.allow(db.get(Candidate, candidate_id))
     rows = db.scalars(
         select(Document)
         .where(Document.candidate_id == candidate_id)
@@ -184,7 +198,7 @@ def detail(db: Session, actor: Actor, document_id: UUID) -> DocumentDetail:
     document = _get(db, actor, document_id)
     draft = ResumeDraft.model_validate(document.draft) if document.draft else None
     waiting = document.status in {DocumentStatus.REVIEW, DocumentStatus.FAILED}
-    matches, similar = identity.of_document(db, document_id) if waiting else ([], [])
+    matches, similar = identity.of_document(db, actor, document_id) if waiting else ([], [])
     return DocumentDetail(
         **DocumentOut.model_validate(document).model_dump(),
         target_id=document.target_id,
@@ -316,6 +330,7 @@ def remove(db: Session, actor: Actor, document_id: UUID) -> None:
     candidate_id, name = document.candidate_id, document.filename
     if candidate_id:
         actor.require(Permission.ARCHIVE)
+        actor.allow(db.get(Candidate, candidate_id), edit=True)
     db.execute(delete(Document).where(Document.id == document_id))
     audit.record(
         db, actor, "removed", "document",

@@ -44,7 +44,7 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
   }
   if (reply.ok) return reply;
   const error = new ApiError(reply.status, await problem(reply));
-  if (reply.status === 401 && !path.startsWith('/auth/sign-in')) onSignedOut();
+  if (reply.status === 401 && path !== '/auth/link') onSignedOut();
   throw error;
 }
 

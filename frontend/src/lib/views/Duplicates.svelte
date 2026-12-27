@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { api, message, type Schemas } from '../api';
   import Pages from '../parts/Pages.svelte';
-  import { attempt, can } from '../state.svelte';
+  import { app, attempt, can } from '../state.svelte';
 
   /** Pairs of profiles that may be one person. */
   let found = $state.raw<Schemas['DuplicatePage'] | null>(null);
@@ -37,10 +37,10 @@
       <li class="panel flex flex-wrap items-center gap-x-8 gap-y-3">
         <span class="chip">{pair.reason}</span>
         {#each [pair.first, pair.second] as person (person.id)}
-          <div class="min-w-0 flex-1 basis-56"><a class="font-medium wrap-anywhere underline underline-offset-3" href="#/candidate/{person.id}">{person.display_name}</a><p class="hint wrap-anywhere">{[person.current_title, person.current_employer].filter(Boolean).join(' at ') || 'No current job'}</p></div>
+          <div class="min-w-0 flex-1 basis-56"><a class="font-medium wrap-anywhere underline underline-offset-3" href="#/candidate/{person.id}">{person.display_name}</a><p class="hint wrap-anywhere">{[person.current_title, person.current_employer].filter(Boolean).join(' at ') || 'No current job'}</p>{#if app.people.length > 1}<p class="hint">Owner: {person.owner}</p>{/if}</div>
         {/each}
         <div class="flex flex-wrap gap-3">
-          {#if can('archive')}<a class="btn" href="#/merge/{pair.first.id}/{pair.second.id}" aria-label="Compare {pair.first.display_name} and {pair.second.display_name}">Compare and merge</a>{/if}
+          {#if can('archive') && pair.can_merge}<a class="btn" href="#/merge/{pair.first.id}/{pair.second.id}" aria-label="Compare {pair.first.display_name} and {pair.second.display_name}">Compare and merge</a>{/if}
           <button type="button" class="btn-quiet" disabled={working} onclick={() => different(pair)}>Different people</button>
         </div>
       </li>

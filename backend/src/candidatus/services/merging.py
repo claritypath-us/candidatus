@@ -15,7 +15,7 @@ from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from candidatus.access import Actor, Permission
 from candidatus.enums import ChangeSource
-from candidatus.errors import AppError, ConflictError, NotFoundError
+from candidatus.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 from candidatus.models import (
     Candidate,
     CandidateMerge,
@@ -25,7 +25,6 @@ from candidatus.models import (
     Interaction,
     Note,
     Position,
-    User,
 )
 from candidatus.schemas import CandidateUpdate, EducationIn, PositionIn
 from candidatus.services import audit, candidates
@@ -54,7 +53,9 @@ def _lock(db: Session, ids: Sequence[UUID]) -> None:
 
 
 def merge(db: Session, actor: Actor, kept_id: UUID, merged_id: UUID, take: set[str]) -> None:
-    """Merge one record into another, which keeps its id.
+    """Merge one record into another, which keeps its id. Only the owner of both may.
+
+    Otherwise a merge could hide a colleague's record, or show private details to everyone.
 
     Args:
         db: The current transaction.
@@ -65,24 +66,28 @@ def merge(db: Session, actor: Actor, kept_id: UUID, merged_id: UUID, take: set[s
 
     Raises:
         AppError: If both ids are the same.
+        ForbiddenError: If one of them belongs to someone else.
     """
     actor.require(Permission.ARCHIVE)
     if kept_id == merged_id:
         raise AppError("Choose two different profiles.")
     _lock(db, [kept_id, merged_id])
     merger = replace(actor, source=ChangeSource.MERGE)
-    other = candidates.get(db, merged_id)
-    kept = candidates.get(db, kept_id)
+    other = candidates.get(db, actor, merged_id)
+    kept = candidates.get(db, actor, kept_id)
+    for person in (other, kept):
+        if not actor.owns(person):
+            raise ForbiddenError(
+                f"{person.display_name} belongs to {person.owner.name}. "
+                "Only someone who owns both profiles can merge them."
+            )
     found = candidates.as_update(other)
-    owner = db.get(User, other.owner_id) if other.owner_id else None
-    if owner and not owner.is_active:
-        found.owner_id = None
     before = candidates.as_update(kept).model_dump(mode="json")
     changed = candidates.fill(kept, found, take)
     after = changed.model_dump(mode="json", include=set(changed.model_fields_set))
     if changed.model_fields_set:
         candidates.change(db, merger, kept_id, changed)
-        kept = candidates.get(db, kept_id)
+        kept = candidates.get(db, actor, kept_id)
         _keep_origins(kept, other)
 
     record: dict[str, Any] = {
@@ -215,6 +220,7 @@ def undo(db: Session, actor: Actor, merge_id: UUID) -> UUID:
 
     Raises:
         NotFoundError: If there is no such merge.
+        ForbiddenError: If the profile belongs to someone else.
         ConflictError: If it was undone already, or a later merge must be undone first.
     """
     actor.require(Permission.ARCHIVE)
@@ -226,7 +232,9 @@ def undo(db: Session, actor: Actor, merge_id: UUID) -> UUID:
     db.refresh(joined)
     if joined.undone_at:
         raise ConflictError("This merge has already been undone.")
-    kept = candidates.get(db, kept_id)
+    kept = candidates.get(db, actor, kept_id)
+    if not actor.owns(kept):
+        raise ForbiddenError(f"Only {kept.owner.name}, who owns this profile, can do this.")
     latest = db.scalar(
         select(CandidateMerge.id)
         .where(CandidateMerge.kept_id == kept_id, CandidateMerge.undone_at.is_(None))

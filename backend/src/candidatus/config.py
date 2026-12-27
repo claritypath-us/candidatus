@@ -26,6 +26,7 @@ class ServerSettings(_Section):
 
     host: str
     port: int
+    public_url: str = Field(description="Where browsers reach the app, without its path.")
     base_path: str = Field(pattern=r"^/[\w-]+$")
     static_dir: Path | None
 
@@ -52,17 +53,26 @@ class DatabaseSettings(_Section):
         return path.read_text(encoding="utf-8").strip()
 
 
+class GoogleSettings(_Section):
+    """Signing in with Google. The id and secret come from here or, if empty, from the vault."""
+
+    authorize_url: str
+    token_url: str
+    client_id: str | None
+    client_secret: SecretStr | None
+    client_id_key: str
+    client_secret_key: str
+
+
 class AuthSettings(_Section):
-    """Session, link and login limits."""
+    """Session and sign-in limits."""
 
     cookie_name: str
     cookie_secure: bool
     idle_hours: int = Field(ge=1)
     max_days: int = Field(ge=1)
-    link_hours: int = Field(ge=1)
-    max_failed_logins: int = Field(ge=1)
-    failed_login_minutes: int = Field(ge=1)
-    min_password_length: int = Field(ge=8)
+    link_minutes: int = Field(ge=1)
+    google: GoogleSettings
 
 
 class SearchSettings(_Section):
@@ -124,6 +134,7 @@ class AiProvider(_Section):
     route: str = Field(description="LiteLLM's name for the provider.")
     base_url: str | None = None
     models_url: str
+    embeddings_url: str | None = Field(default=None, description="Makes vectors, OpenAI style.")
     key: str | None = Field(default=None, description="Name of its key in the vault.")
     preferred_models: list[str] = Field(default=[], description="Listed first in Settings.")
     parallel: int = Field(default=1, ge=1, description="Resumes to send at the same time.")
@@ -137,6 +148,15 @@ class AiChoice(_Section):
     model: str
 
 
+class EmbedderSettings(_Section):
+    """The model behind searching by meaning, and how close a match must be."""
+
+    provider: str
+    model: str
+    min_similarity: float = Field(ge=0, le=1)
+    max_drop: float = Field(ge=0, le=1, description="How far below the best match others may be.")
+
+
 class AiSettings(_Section):
     """AI providers, the vault that holds their keys, and limits."""
 
@@ -145,6 +165,7 @@ class AiSettings(_Section):
     vault_context: str
     resume_reader: AiChoice
     local_reader: AiChoice
+    embedder: EmbedderSettings
     timeout_seconds: int = Field(ge=1)
     retries: int = Field(ge=0)
     max_input_characters: int = Field(ge=1000)

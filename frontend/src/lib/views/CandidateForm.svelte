@@ -17,7 +17,7 @@
   const KINDS = [['industry', 'Industries'], ['function', 'Functions'], ['executive_level', 'Levels held'], ['leadership', 'Leadership experience']] as const;
   const NAMES = { first_name: 'First name', preferred_name: 'Preferred name', middle_name: 'Middle name', last_name: 'Last name', suffix: 'Suffix' } as const;
 
-  const start = untrack(() => fieldsOf(person, app.me?.role === 'admin' || app.me?.role === 'recruiter' ? app.me.id : null));
+  const start = untrack(() => fieldsOf(person));
   let form = $state<CandidateFields>(untrack(() => structuredClone(review ? withDraft(start, review.draft) : start)));
   if (untrack(() => !person && !form.contacts.length)) form.contacts = [{ kind: 'email', value: '' }, { kind: 'phone', value: '' }, { kind: 'linkedin', value: '' }];
   let note = $state('');
@@ -126,12 +126,8 @@
   <section class="panel space-y-5">
     <h2>Your records</h2>
     <Words label="Tags" bind:values={form.tags} suggestions={app.tags.map((tag) => tag.name)} />
-    <div class="grid gap-5 sm:grid-cols-2">
-      <label class="field"><span>Source</span><input bind:value={form.source} maxlength="300" placeholder="Referral, conference, application…" autocomplete="off" /></label>
-      <label class="field"><span>Owner</span>
-        <select bind:value={form.owner_id}><option value={null}>Nobody</option>{#each app.people.filter((one) => one.is_active || one.id === start.owner_id) as one (one.id)}<option value={one.id}>{one.name}</option>{/each}</select>
-      </label>
-    </div>
+    <label class="field"><span>Source</span><input bind:value={form.source} maxlength="300" placeholder="Referral, conference, application…" autocomplete="off" /></label>
+    {#if !person}<p class="hint">{app.me?.default_sharing === 'private' ? 'Only you will see this candidate. You can share the profile once it is saved.' : 'This candidate will be shared with everyone here, as you chose in Settings.'}</p>{/if}
     {#if !person && !review}<label class="field"><span>First note</span><textarea bind:value={note} maxlength="20000"></textarea></label>{/if}
   </section>
 

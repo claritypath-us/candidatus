@@ -20,13 +20,14 @@ from candidatus.db import get_engine
 from candidatus.enums import DocumentStatus, ImportState
 from candidatus.errors import AppError
 from candidatus.models import Document, DocumentFile, ImportBatch
-from candidatus.services import ai, identity, imports, parsing, reading
+from candidatus.services import ai, identity, imports, meaning, parsing, reading
 
 log = logging.getLogger("candidatus")
 
 _PAUSE = 1.0
 _PAUSE_WHEN_SPARE = 5.0
 _PAUSE_AFTER_ERROR = 15.0
+_PAUSE_WITHOUT_AI = 60.0
 _IN_PROGRESS = (DocumentStatus.READING, DocumentStatus.PARSING)
 _CRASHED = "Reading this file stopped the reader several times. You can still fill it in by hand."
 
@@ -186,6 +187,19 @@ def _loop(stop: threading.Event, ready: threading.Event, place: int) -> None:
         stop.wait(pause)
 
 
+def _embed(stop: threading.Event) -> None:
+    """Keep preparing profiles for searching by meaning until told to stop."""
+    while not stop.is_set():
+        try:
+            pause = 0.0 if meaning.run_some() else _PAUSE_WHEN_SPARE
+        except AppError:
+            pause = _PAUSE_WITHOUT_AI
+        except Exception:
+            log.exception("preparing profiles for search will be tried again shortly")
+            pause = _PAUSE_AFTER_ERROR
+        stop.wait(pause)
+
+
 @contextmanager
 def running() -> Iterator[None]:
     """Read resumes for as long as the app runs, if the config says so.
@@ -202,6 +216,7 @@ def running() -> Iterator[None]:
         threading.Thread(
             target=_loop, args=(stop, ready, place), name=f"resume-reader-{place}", daemon=True
         ).start()
+    threading.Thread(target=_embed, args=(stop,), name="profile-embedder", daemon=True).start()
     try:
         yield
     finally:

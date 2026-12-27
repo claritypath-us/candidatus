@@ -31,6 +31,7 @@ from candidatus.enums import (
     Relocation,
     RevenueBand,
     Role,
+    Sharing,
     TermKind,
     TextMethod,
     Verification,
@@ -90,11 +91,16 @@ class Problem(BaseModel):
 # --- People and signing in ---------------------------------------------------
 
 
-class SignIn(In):
-    """Sign-in details."""
+class SignInOptions(BaseModel):
+    """What the sign-in page can offer."""
 
-    email: Line
-    password: str = Field(max_length=1000)
+    google: bool = Field(description="False until the app has its Google id and secret.")
+
+
+class LinkIn(In):
+    """The secret part of a one-time sign-in link."""
+
+    token: str = Field(max_length=200)
 
 
 class Me(BaseModel):
@@ -105,20 +111,13 @@ class Me(BaseModel):
     email: str
     role: Role
     permissions: list[Permission]
+    default_sharing: Sharing = Field(description="How candidates you add are shared at first.")
 
 
-class PasswordChange(In):
-    """Change your own password."""
+class MeUpdate(In):
+    """Your own preferences."""
 
-    current_password: str = Field(max_length=1000)
-    new_password: str = Field(max_length=1000)
-
-
-class PasswordFromLink(In):
-    """Choose a password with a one-time link."""
-
-    token: str = Field(max_length=200)
-    new_password: str = Field(max_length=1000)
+    default_sharing: Sharing
 
 
 class Person(Out):
@@ -151,14 +150,27 @@ class UserOut(Person):
     email: str
     role: Role
     created_at: datetime
-    has_password: bool
+    has_signed_in: bool = Field(description="Whether they have used Google to sign in.")
+    candidates: int = Field(description="How many they own.")
+    private_candidates: int = Field(description="How many of those only they can open.")
 
 
-class PasswordLinkOut(BaseModel):
-    """A one-time link to hand to a person."""
+class OwnerIn(In):
+    """The person who will own a candidate."""
 
-    token: str
-    expires_at: datetime
+    owner_id: UUID
+
+
+class SharingIn(In):
+    """Who besides the owner may open a candidate."""
+
+    sharing: Sharing
+
+
+class HandedOver(BaseModel):
+    """How many candidates changed owner."""
+
+    candidates: int
 
 
 # --- Lists -------------------------------------------------------------------
@@ -245,7 +257,6 @@ class CandidateUpdate(In):
     relationship_status: Relationship = Relationship.NEW
     profile_summary: OptionalProse = None
     source: OptionalLine = None
-    owner_id: UUID | None = None
     contacts: list[ContactIn] = Field(
         default=[], max_length=50, description="Replaces the whole list; first of a kind is main."
     )
@@ -339,6 +350,20 @@ class EducationOut(EducationFields, Out):
     verification: Verification
 
 
+class Piece(BaseModel):
+    """A bit of a quote."""
+
+    text: str
+    match: bool = Field(description="True for the words that were looked for.")
+
+
+class Evidence(BaseModel):
+    """A quote from the record that shows why someone was found."""
+
+    where: str = Field(description="Which part it is from; empty if the quote says so itself.")
+    pieces: list[Piece]
+
+
 class CandidateRow(BaseModel):
     """A candidate in a list."""
 
@@ -352,6 +377,10 @@ class CandidateRow(BaseModel):
     last_contact_on: date | None
     created_at: datetime
     archived_at: datetime | None
+    owner: str
+    sharing: Sharing
+    is_mine: bool
+    evidence: list[Evidence]
 
 
 class CandidatePage(BaseModel):
@@ -394,8 +423,11 @@ class CandidateOut(Out):
     relationship_status: Relationship
     profile_summary: str | None
     source: str | None
-    owner: Person | None
+    owner: Person
     creator: Person | None
+    sharing: Sharing
+    is_mine: bool
+    can_edit: bool = Field(description="Whether you may change this profile.")
     created_at: datetime
     updated_at: datetime
     last_verified_at: datetime | None
@@ -563,6 +595,8 @@ class Match(BaseModel):
     current_title: str | None
     current_employer: str | None
     reason: str
+    owner: str
+    can_edit: bool = Field(description="Whether you may add details to this profile.")
 
 
 class SimilarResume(BaseModel):
@@ -687,6 +721,7 @@ class DuplicatePair(BaseModel):
     first: Match
     second: Match
     reason: str
+    can_merge: bool = Field(description="Only someone who owns both can merge them.")
 
 
 class DuplicatePage(BaseModel):
@@ -709,7 +744,6 @@ MergeField = Literal[
     "first_name", "middle_name", "last_name", "preferred_name", "suffix", "current_title",
     "current_employer", "career_status", "location_city", "location_state", "location_country",
     "preferred_location", "relocation", "relationship_status", "profile_summary", "source",
-    "owner_id",
 ]  # fmt: skip
 
 
@@ -764,7 +798,13 @@ Filter = Annotated[
 class CandidateFilters(In):
     """Search words and filters. All of them must match."""
 
-    q: Filter = Field(default=None, description='Words, "exact phrases", OR, and -excluded.')
+    q: Filter = Field(
+        default=None,
+        description='Words, "phrases", prefix*, AND, OR, NOT and (brackets).',
+    )
+    about: Filter = Field(
+        default=None, description="What to look for by meaning. Sent to the AI provider."
+    )
     title: Filter = None
     past_titles: bool = Field(default=True, description="Also look at earlier jobs' titles.")
     employer: Filter = None
@@ -777,6 +817,9 @@ class CandidateFilters(In):
     )
     tag: list[UUID] = Field(default=[], description="Every chosen tag.")
     owner: UUID | None = None
+    scope: Literal["mine", "shared"] | None = Field(
+        default=None, description="Only your own, or only those that others share."
+    )
     min_years: int | None = Field(default=None, ge=0, le=80)
     board: bool = False
     ma: bool = False
@@ -794,6 +837,82 @@ class PagedFilters(CandidateFilters):
     """Filters plus the page to return."""
 
     page: int = Field(default=1, ge=1, le=100_000)
+
+
+class Question(In):
+    """A question such as "CFOs in Texas who took a company public"."""
+
+    question: Line
+
+
+class Understood(BaseModel):
+    """What the AI made of a question."""
+
+    filters: CandidateFilters
+    left_out: str | None = Field(
+        description="The part that needs searching by meaning, if that is off."
+    )
+
+
+class MeaningStatus(BaseModel):
+    """Whether candidates can be found by meaning."""
+
+    on: bool
+    provider: str
+    model: str
+    waiting: int = Field(description="Candidates that cannot be found by meaning yet.")
+    reader: Reader = Field(description="The model that turns a question into filters.")
+
+
+class SavedSearchIn(In):
+    """A search to keep."""
+
+    name: Line
+    filters: CandidateFilters
+
+
+class SavedSearchOut(BaseModel):
+    """A search that was kept."""
+
+    id: UUID
+    name: str
+    filters: CandidateFilters
+    new: int | None = Field(
+        description="Candidates added since you last opened it; null if it searches by meaning."
+    )
+
+
+class OrganizationOut(BaseModel):
+    """A company or school."""
+
+    id: UUID
+    names: list[str] = Field(description="Every wording on your candidates, most common first.")
+    distinct: int = Field(description="More than 1 if a person joined different names.")
+    candidates: int
+
+
+class OrganizationPair(BaseModel):
+    """Two names that may be one company or school."""
+
+    first: OrganizationOut
+    second: OrganizationOut
+
+
+class OrganizationPage(BaseModel):
+    """One page of companies or schools."""
+
+    items: list[OrganizationOut]
+    alike: list[OrganizationPair]
+    total: int
+    page: int
+    page_size: int
+
+
+class TwoOrganizations(In):
+    """Two companies, or two schools."""
+
+    first_id: UUID
+    second_id: UUID
 
 
 ExportField = Literal[

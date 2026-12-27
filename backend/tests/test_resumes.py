@@ -255,10 +255,11 @@ def test_a_mistake_in_a_job_saves_nothing(admin, scan, find):
     assert admin.get(f"/documents/{document['id']}").json()["status"] == "review"
 
 
-def test_who_may_do_what(admin, join, scan):
-    document = scan()
-    path = f"/documents/{document['id']}"
+def test_who_may_do_what(join, scan):
     reader, researcher = join("read_only"), join("researcher")
+    researcher.patch("/auth/me", json={"default_sharing": "edit"})
+    document = scan(client=researcher)
+    path = f"/documents/{document['id']}"
     assert reader.post("/documents", files={"file": ("a.txt", b"x")}).status_code == 403
     assert reader.get("/documents").status_code == 403
     assert reader.get(path).status_code == 404
@@ -311,7 +312,7 @@ def offered(monkeypatch):
         )
 
     monkeypatch.setattr(ai.httpx, "get", get)
-    monkeypatch.setattr(ai, "_vault_key", lambda name: f"secret of {name}")
+    monkeypatch.setattr(ai.vault, "read", lambda name: f"secret of {name}")
     return seen
 
 
@@ -371,7 +372,7 @@ def test_what_is_sent_to_a_provider(monkeypatch, provider):
             "usage": {"prompt_tokens": 1, "completion_tokens": 2, "total_tokens": 3},
         })  # fmt: skip
 
-    monkeypatch.setattr(ai, "_vault_key", lambda name: f"secret of {name}")
+    monkeypatch.setattr(ai.vault, "read", lambda name: f"secret of {name}")
     monkeypatch.setattr(
         httpx.Client, "send", lambda _, request, **__: _with_request(answer(request), request)
     )

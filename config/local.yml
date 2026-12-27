@@ -3,6 +3,7 @@ environment: local
 server:
   host: 127.0.0.1
   port: 8021
+  public_url: ${CANDIDATUS_PUBLIC_URL:-http://127.0.0.1:8021}   # Google sends people back here
   base_path: /candidatus
   static_dir: null            # Vite serves the pages in development
 database:
@@ -15,10 +16,14 @@ auth:
   cookie_secure: false
   idle_hours: 12              # signed out after this long without activity
   max_days: 7                 # signed out after this long, whatever the activity
-  link_hours: 48              # invitation and password reset links
-  max_failed_logins: 8        # per email address...
-  failed_login_minutes: 15    # ...within this window
-  min_password_length: 12
+  link_minutes: 60            # one-time links from `candidatus sign-in-link`
+  google:                     # an empty id or secret is read from the vault
+    authorize_url: https://accounts.google.com/o/oauth2/v2/auth
+    token_url: https://oauth2.googleapis.com/token
+    client_id: ${CANDIDATUS_GOOGLE_CLIENT_ID:-}
+    client_secret: ${CANDIDATUS_GOOGLE_CLIENT_SECRET:-}
+    client_id_key: GOOGLE_CLIENT_ID
+    client_secret_key: GOOGLE_CLIENT_SECRET
 search:
   language: english
   page_size: 25

@@ -6,8 +6,8 @@ later.
 
 Upload a resume and the profile is filled in for you to check. The app also covers notes, history,
 search and export. Old resumes come in by ZIP, people by spreadsheet, and duplicates can be merged.
-Meaning-based search and search assignments come next; see
-[STATUS.md](STATUS.md).
+People sign in with Google. Every candidate belongs to whoever added it and is private until they
+share it. Search assignments come next; see [STATUS.md](STATUS.md).
 
 ## Start it
 
@@ -20,10 +20,26 @@ docker compose up -d --build
 docker compose exec app candidatus create-admin you@example.com "Your Name"
 ```
 
-The last command prints a one-time link for choosing your password. After that, open
-<http://127.0.0.1:8020/candidatus/>. Add other people in Settings.
+Use your Gmail or Google Workspace address. The last command prints a link that signs you in once,
+within an hour, even before Google is set up. The app is at <http://127.0.0.1:8020/candidatus/>.
 
-Forgot the only administrator's password? `docker compose exec app candidatus reset-link you@example.com`
+Nobody can sign in? `docker compose exec app candidatus sign-in-link you@example.com` prints a new link.
+
+## Sign in with Google
+
+Needs the key vault, as in "AI providers" below.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), pick or create a
+   project and fill in the consent screen: audience "External", scopes `openid` and `email`. While it
+   is in "Testing", add everyone as a test user, or publish it.
+2. Create a client of type "Web application" with this authorized redirect URI:
+   `http://127.0.0.1:8020/candidatus/api/v1/auth/google/callback`
+3. Add its id and secret as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to
+   `worker/secrets/candidatus.secrets.csv` in `~/codebox/claritypath/vault`, and publish with
+   `npm run deploy`.
+4. Reload the sign-in page after a minute. Invite others in Settings; only invited addresses get in.
+
+On another address, set `CANDIDATUS_PUBLIC_URL` and register the redirect URI for that address.
 
 ## AI providers
 

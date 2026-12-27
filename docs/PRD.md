@@ -11,8 +11,8 @@ differs on purpose.
 | "Archived" is a relationship status | Separate `archived_at` | Archiving keeps the status the person had. |
 | Full start and end dates | `YYYY` or `YYYY-MM` | Resumes rarely say more; a made-up day would be false precision. |
 | Separate skill, industry and function tables | One `terms` list and `candidate_terms` | Same behaviour, one screen to manage them. |
-| Password reset by email | One-time links made by an administrator or the command line | No mail server needed. |
-| Advanced Boolean search (P1) | `OR`, `-word` and "phrases" now | Parentheses come with milestone 5. |
+| Email and password | Google sign-in for invited addresses; links from the command line as a fallback | Owner's decision; no passwords to keep. |
+| Everyone sees every candidate | Private to the owner until shared | Owner's decision. |
 | Redis job queue | The `documents` table is the queue | Nothing extra to run, and it moves to Modal or Supabase. |
 | Files in a storage folder or S3 | In PostgreSQL (`document_files`) | One backup holds everything, and erasing a person erases their files. Revisit above about 10,000 resumes. |
 | PyMuPDF, OCRmyPDF | PDFium, Tesseract | PyMuPDF's AGPL licence; no system packages needed. |

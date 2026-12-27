@@ -16,7 +16,7 @@ from candidatus.db import get_engine
 from candidatus.enums import Role
 from candidatus.models import User
 from candidatus.schemas import UserCreate
-from candidatus.services import auth, terms
+from candidatus.services import auth, index, terms
 
 
 def migrate(revision: str = "head") -> None:
@@ -28,13 +28,19 @@ def migrate(revision: str = "head") -> None:
     config = Config()
     config.set_main_option("script_location", str(Path(__file__).parent / "migrations"))
     command.upgrade(config, revision)
+    if revision != "head":
+        return
     with Session(get_engine()) as db, db.begin():
         added = terms.seed(db)
+        index.catch_up(db)
     print(f"Database is up to date. List entries added: {added}.")
 
 
-def password_link(email: str, name: str | None, url: str) -> None:
-    """Print a one-time password link, creating an administrator if a name is given.
+def sign_in_link(email: str, name: str | None, url: str) -> None:
+    """Print a one-time sign-in link, creating an administrator if a name is given.
+
+    This is the way in before Google sign-in is set up, or if it ever stops working. Whoever can
+    run commands on the server can already reach everything the link opens.
 
     Args:
         email: Whose link.
@@ -50,9 +56,9 @@ def password_link(email: str, name: str | None, url: str) -> None:
             if found is None:
                 sys.exit(f"Nobody has the email {email}.")
             user = found
-        token, expires = auth.create_link(db, None, user)
-    print(f"Open this link before {expires:%Y-%m-%d %H:%M} UTC to choose a password:")
-    print(f"{url.rstrip('/')}/#/password/{token}")
+        token, expires = auth.create_link(db, user)
+    print(f"Open this link before {expires:%Y-%m-%d %H:%M} UTC to sign in. It works once:")
+    print(f"{url.rstrip('/')}/#/link/{token}")
 
 
 def serve() -> None:
@@ -78,12 +84,12 @@ def main() -> None:
     admin = commands.add_parser("create-admin", help="add an administrator, print their link")
     admin.add_argument("email")
     admin.add_argument("name")
-    reset = commands.add_parser("reset-link", help="print a new password link for someone")
-    reset.add_argument("email")
-    for each in (admin, reset):
+    link = commands.add_parser("sign-in-link", help="print a one-time sign-in link for someone")
+    link.add_argument("email")
+    for each in (admin, link):
         each.add_argument(
             "--url",
-            default=f"http://{server.host}:{server.port}{server.base_path}",
+            default=f"{server.public_url.rstrip('/')}{server.base_path}",
             help="address the app is reached at (default: %(default)s)",
         )
     options = parser.parse_args()
@@ -96,4 +102,4 @@ def main() -> None:
 
         print(json.dumps(create_app().openapi(), indent=2))
     else:
-        password_link(options.email, getattr(options, "name", None), options.url)
+        sign_in_link(options.email, getattr(options, "name", None), options.url)

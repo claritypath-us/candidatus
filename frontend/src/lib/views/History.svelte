@@ -9,8 +9,8 @@
   import { buildTimeline, show, type EventKind } from '../timeline';
 
   /** Notes, logged contact and changes for one candidate. */
-  interface Props { candidate: string; oncontact: () => void }
-  const { candidate, oncontact }: Props = $props();
+  interface Props { candidate: string; editable: boolean; oncontact: () => void }
+  const { candidate, editable, oncontact }: Props = $props();
 
   const KINDS: [EventKind | '', string][] = [['', 'Everything'], ['note', 'Notes'], ['contact', 'Contact'], ['change', 'Changes']];
   const newNote = (): Schemas['NoteIn'] => ({ note_type: 'general', visibility: 'team', content: '' });
@@ -27,7 +27,7 @@
   let busy = $state(false);
 
   const events = $derived(history ? buildTimeline(history).filter((event) => !only || event.kind === only) : []);
-  const mine = (author: Schemas['Person']) => can('edit') && (author.id === app.me?.id || app.me?.role === 'admin');
+  const mine = (author: Schemas['Person']) => editable && (author.id === app.me?.id || app.me?.role === 'admin');
 
   const load = async () => {
     try { history = await api.get<Schemas['History']>(`/candidates/${candidate}/history`); }
@@ -56,7 +56,7 @@
   };
 </script>
 
-{#if can('edit')}
+{#if editable}
   <form id="write" onsubmit={save} class="panel mb-6 space-y-4">
     <div class="flex gap-2" role="group" aria-label="What to add">
       <button type="button" class={['btn-quiet', (writing === 'note') && 'bg-mint']} aria-pressed={writing === 'note'} onclick={() => (writing = 'note')}>Write a note</button>

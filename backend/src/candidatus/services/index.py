@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, cast, delete, func, literal_column, select
+from sqlalchemy import ColumnElement, cast, delete, exists, func, literal_column, or_, select
 from sqlalchemy.dialects.postgresql import REGCONFIG, insert
 from sqlalchemy.orm import Session, selectinload
 
@@ -15,10 +15,12 @@ from candidatus.models import (
     CandidateSearch,
     CandidateTerm,
     Document,
+    Education,
     Note,
-    Term,
+    Passage,
+    Position,
 )
-from candidatus.services import identity
+from candidatus.services import identity, meaning, organizations
 from candidatus.text import fold
 
 _BATCH = 200
@@ -43,6 +45,32 @@ def reindex(db: Session, candidate_ids: Iterable[UUID]) -> None:
     ids = list(candidate_ids)
     for start in range(0, len(ids), _BATCH):
         _reindex_batch(db, ids[start : start + _BATCH])
+
+
+def catch_up(db: Session) -> int:
+    """Index candidates from before an update that added something to the index.
+
+    Args:
+        db: The current transaction.
+
+    Returns:
+        How many were indexed.
+    """
+    has_text = or_(
+        Candidate.current_title.is_not(None),
+        Candidate.current_employer.is_not(None),
+        Candidate.profile_summary.is_not(None),
+        exists().where(Position.candidate_id == Candidate.id),
+        exists().where(Education.candidate_id == Candidate.id),
+    )
+    waiting = select(Candidate.id).where(
+        Candidate.merged_into_id.is_(None),
+        has_text,
+        ~exists().where(Passage.candidate_id == Candidate.id),
+    )
+    ids = list(db.scalars(waiting))
+    reindex(db, ids)
+    return len(ids)
 
 
 def _reindex_batch(db: Session, ids: list[UUID]) -> None:
@@ -73,14 +101,9 @@ def _reindex_batch(db: Session, ids: list[UUID]) -> None:
     for candidate_id, text in db.execute(texts):
         if candidate_id and text:
             resumes.setdefault(candidate_id, []).append(text)
-    job_terms = {
-        term_id
-        for candidate in candidates
-        for job in candidate.positions
-        for term_id in (job.industry_id, job.function_id)
-        if term_id
-    }
-    names = {term.id: term.name for term in db.scalars(select(Term).where(Term.id.in_(job_terms)))}
+    names = meaning.names_of(db, candidates)
+    organizations.link(db, candidates)
+    meaning.save(db, ids, candidates, names)
     for candidate in candidates:
         _write(db, candidate, notes.get(candidate.id, []), resumes.get(candidate.id, []), names)
 

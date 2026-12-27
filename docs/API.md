@@ -3,7 +3,8 @@
 Base path `/candidatus/api/v1`. The full reference is generated: open `/docs` or `/redoc` on the
 running app.
 
-- Sign in with `POST /auth/sign-in`; the session is an HttpOnly cookie.
+- Sign in by opening `GET /auth/google` in a browser, or with `POST /auth/link` and a link's token; the
+  session is an HttpOnly cookie.
 - Errors are always `{"detail": "words for a person", "fields": {"name": "message"}}`.
 - `PATCH /candidates/{id}` changes only the fields that are sent. Lists such as `contacts` and
   `tags` are replaced whole.
@@ -19,5 +20,11 @@ running app.
   `GET /imports/{id}`. `/imports/lists/preview` and `/imports/lists` do the same for spreadsheets.
 - `POST /candidates/{id}/merge` merges another record into this one; `POST /merges/{id}/undo`
   separates them. The old id keeps working for reading and returns the record that was kept.
+
+- `PUT /candidates/{id}/sharing` sets `private`, `view` or `edit`; `PUT /candidates/{id}/owner` gives the
+  candidate away. A private candidate of someone else answers 404, as if it did not exist.
+- `q` understands AND, OR, NOT, brackets, "phrases" and prefix*; `about` searches by meaning.
+  `POST /search/understand` turns a question into filters without searching. `/searches` keeps them.
+- `/organizations` lists company and school names; `join`, `different` and `separate` clean them up.
 
 Assignments and dossiers from the spec arrive with their milestones.

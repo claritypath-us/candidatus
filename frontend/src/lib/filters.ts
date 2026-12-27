@@ -2,17 +2,17 @@ import type { Schemas } from './api';
 
 /** The search on screen. Text boxes hold empty strings; the address and API leave those out. */
 export interface Filters {
-  q: string; title: string; past_titles: boolean; employer: string; location: string; education: string;
+  q: string; about: string; title: string; past_titles: boolean; employer: string; location: string; education: string;
   status: Schemas['Relationship'][]; term: string[]; tag: string[]; owner: string; min_years: string;
-  board: boolean; ma: boolean; added_from: string; added_to: string;
+  scope: '' | 'mine' | 'shared'; board: boolean; ma: boolean; added_from: string; added_to: string;
   contacted_since: string; not_contacted_since: string; hide_archived: boolean; sort: string;
 }
 
 /** A search for everyone. */
 export function blank(): Filters {
   return {
-    q: '', title: '', past_titles: true, employer: '', location: '', education: '',
-    status: [], term: [], tag: [], owner: '', min_years: '', board: false, ma: false,
+    q: '', about: '', title: '', past_titles: true, employer: '', location: '', education: '',
+    status: [], term: [], tag: [], owner: '', min_years: '', scope: '', board: false, ma: false,
     added_from: '', added_to: '', contacted_since: '', not_contacted_since: '', hide_archived: false, sort: '',
   };
 }
@@ -25,6 +25,18 @@ export function read(query: URLSearchParams): Filters {
     if (!query.has(name)) continue;
     if (Array.isArray(start)) values[name] = query.getAll(name);
     else values[name] = typeof start === 'boolean' ? query.get(name) === 'true' : (query.get(name) ?? '');
+  }
+  return result;
+}
+
+/** Reads a search that the API sent, such as a saved one. */
+export function fill(found: Schemas['CandidateFilters']): Filters {
+  const result = blank();
+  const values = result as unknown as Record<string, string | boolean | string[]>;
+  for (const [name, start] of Object.entries(values)) {
+    const value = (found as Record<string, unknown>)[name];
+    if (value === null || value === undefined) continue;
+    values[name] = typeof start === 'string' ? String(value) : (value as boolean | string[]);
   }
   return result;
 }
@@ -48,7 +60,7 @@ export function body(filters: Filters): Record<string, unknown> {
   );
 }
 
-/** Counts the filters in use, not counting the search words and sorting. */
+/** Counts the filters in use, not counting the search words, whose they are, and sorting. */
 export function count(filters: Filters): number {
-  return Object.keys(body({ ...filters, q: '', sort: '' })).length;
+  return Object.keys(body({ ...filters, q: '', scope: '', sort: '' })).length;
 }

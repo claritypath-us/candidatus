@@ -8,8 +8,6 @@ from functools import lru_cache
 from typing import Any
 
 import httpx
-from edgevault.client import SecretClient
-from edgevault.errors import VaultError
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -18,7 +16,7 @@ from candidatus.config import AiChoice, AiProvider, get_ai_settings
 from candidatus.errors import AppError
 from candidatus.models import AppSetting
 from candidatus.schemas import AiChoiceIn, AiOptions, AiProviderOut, Reader
-from candidatus.services import audit
+from candidatus.services import audit, vault
 
 _SETTING = "resume_reader"
 _LIST_TIMEOUT = 15
@@ -150,30 +148,16 @@ def models(actor: Actor, provider_id: str) -> list[str]:
         reply = httpx.get(provider.models_url, headers=headers, timeout=_LIST_TIMEOUT)
         reply.raise_for_status()
         body = reply.json()
-    except (httpx.HTTPError, ValueError) as error:
+        rows = body["data"] if isinstance(body, dict) else body
+        names = [str(row["id"]).removeprefix("models/") for row in rows]
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
         raise AppError(f"{provider.name} did not list its models. Is it running?") from error
-    rows = body["data"] if isinstance(body, dict) else body
-    return sorted((str(row["id"]).removeprefix("models/") for row in rows), key=str.casefold)
-
-
-@lru_cache
-def _vault_key(name: str) -> str:
-    """Read a key from the vault once per run."""
-    ai = get_ai_settings()
-    if not (ai.has_vault and ai.vault_url and ai.vault_token):
-        raise AppError("Cloud providers need the key vault. See “AI providers” in the README.")
-    try:
-        with SecretClient(ai.vault_url, ai.vault_token.get_secret_value()) as vault:
-            return str(vault.get(ai.vault_context, name).value)
-    except VaultError as error:
-        raise AppError(
-            f"The key {ai.vault_context}/{name} could not be read from the vault."
-        ) from error
+    return sorted(names, key=str.casefold)
 
 
 def _key(provider: AiProvider) -> str:
     """Find a provider's key. Local servers accept any."""
-    return _vault_key(provider.key) if provider.key else "local"
+    return vault.read(provider.key) if provider.key else "local"
 
 
 @lru_cache

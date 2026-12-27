@@ -18,11 +18,11 @@ from candidatus.enums import (
     InteractionType,
     Relationship,
     Relocation,
-    Role,
+    Sharing,
     TermKind,
     Verification,
 )
-from candidatus.errors import AppError, ConflictError, NotFoundError
+from candidatus.errors import AppError, NotFoundError
 from candidatus.models import (
     AuditEntry,
     Candidate,
@@ -34,7 +34,6 @@ from candidatus.models import (
     Interaction,
     Position,
     Term,
-    User,
 )
 from candidatus.schemas import (
     CandidateCreate,
@@ -74,19 +73,17 @@ def _origin(actor: Actor) -> dict[str, Any]:
     }
 
 
-def get(db: Session, candidate_id: UUID) -> Candidate:
-    """Find a candidate.
+def get(db: Session, actor: Actor, candidate_id: UUID, *, edit: bool = False) -> Candidate:
+    """Find a candidate that this person may open.
 
     Args:
         db: The current transaction.
+        actor: The signed-in person.
         candidate_id: The candidate's id.
+        edit: True if they want to change it.
 
     Returns:
         The candidate with everything on the profile loaded.
-
-    Raises:
-        NotFoundError: If there is none.
-        ConflictError: If it was merged into another record.
     """
     candidate = db.scalar(
         select(Candidate)
@@ -102,25 +99,22 @@ def get(db: Session, candidate_id: UUID) -> Candidate:
         )
         .execution_options(populate_existing=True)
     )
-    if candidate is None:
-        raise NotFoundError("That candidate does not exist.")
-    if candidate.merged_into_id:
-        raise ConflictError("This profile was merged into another one. Reload to see it.")
-    return candidate
+    return actor.allow(candidate, edit=edit)
 
 
-def profile(db: Session, candidate_id: UUID) -> CandidateOut:
+def profile(db: Session, actor: Actor, candidate_id: UUID) -> CandidateOut:
     """Read a complete profile.
 
     Args:
         db: The current transaction.
+        actor: The signed-in person.
         candidate_id: The candidate's id.
 
     Returns:
         The profile as the API sends it.
     """
     db.flush()
-    person = get(db, candidate_id)
+    person = get(db, actor, candidate_id)
     simple = {
         name: getattr(person, name)
         for name in CandidateOut.model_fields
@@ -128,7 +122,9 @@ def profile(db: Session, candidate_id: UUID) -> CandidateOut:
     }
     return CandidateOut(
         **simple,
-        owner=Person.model_validate(person.owner) if person.owner else None,
+        owner=Person.model_validate(person.owner),
+        is_mine=actor.owns(person),
+        can_edit=actor.may_edit(person),
         creator=Person.model_validate(person.creator) if person.creator else None,
         contacts=[ContactOut.model_validate(row) for row in person.contacts],
         positions=[PositionOut.model_validate(row) for row in person.positions],
@@ -259,7 +255,7 @@ def note_view(db: Session, actor: Actor, candidate_id: UUID) -> None:
 
 
 def create(db: Session, actor: Actor, data: CandidateCreate) -> UUID:
-    """Add a candidate.
+    """Add a candidate. It belongs to the person who adds it.
 
     Args:
         db: The current transaction.
@@ -271,9 +267,7 @@ def create(db: Session, actor: Actor, data: CandidateCreate) -> UUID:
     """
     actor.require(Permission.EDIT)
     values = data.model_dump(exclude=_LISTS)
-    if "owner_id" not in data.model_fields_set and actor.user.role in {Role.ADMIN, Role.RECRUITER}:
-        values["owner_id"] = actor.user.id
-    _check_owner(db, values["owner_id"])
+    values |= {"owner_id": actor.user.id, "sharing": Sharing(actor.user.default_sharing)}
     candidate = Candidate(**values, created_by=actor.user.id, display_name="", normalized_name="")
     _set_names(candidate)
     db.add(candidate)
@@ -303,30 +297,19 @@ def change(db: Session, actor: Actor, candidate_id: UUID, data: CandidateUpdate)
         AppError: If a required field is cleared.
     """
     actor.require(Permission.EDIT)
-    candidate = get(db, candidate_id)
+    candidate = get(db, actor, candidate_id, edit=True)
     sent = data.model_fields_set
     for field in sent & _REQUIRED:
         if getattr(data, field) is None:
             raise AppError(f"{field} cannot be empty.")
     after = {field: getattr(data, field) for field in sent - _LISTS}
     before = {field: getattr(candidate, field) for field in after}
-    if after.get("owner_id") != before.get("owner_id"):
-        _check_owner(db, after["owner_id"])
     for field, value in after.items():
         setattr(candidate, field, value)
     _set_names(candidate)
     changes = audit.difference(before, after) | _save_lists(db, actor, candidate, data, sent)
     if changes:
         _finish(db, actor, candidate, "updated", changes=changes)
-
-
-def _check_owner(db: Session, owner_id: UUID | None) -> None:
-    """Make sure a chosen owner is a person who can sign in."""
-    if owner_id is None:
-        return
-    owner = db.get(User, owner_id)
-    if owner is None or not owner.is_active:
-        raise AppError("Choose an owner who has an active account.")
 
 
 def _set_names(candidate: Candidate) -> None:
@@ -442,7 +425,7 @@ def set_archived(db: Session, actor: Actor, candidate_id: UUID, *, archived: boo
         archived: True to archive.
     """
     actor.require(Permission.ARCHIVE)
-    candidate = get(db, candidate_id)
+    candidate = get(db, actor, candidate_id, edit=True)
     if bool(candidate.archived_at) == archived:
         return
     candidate.archived_at = datetime.now(UTC) if archived else None
@@ -459,7 +442,7 @@ def mark_verified(db: Session, actor: Actor, candidate_id: UUID) -> None:
         candidate_id: Who.
     """
     actor.require(Permission.EDIT)
-    candidate = get(db, candidate_id)
+    candidate = get(db, actor, candidate_id, edit=True)
     candidate.last_verified_at = datetime.now(UTC)
     _finish(db, actor, candidate, "verified")
 
@@ -471,11 +454,11 @@ def erase(db: Session, actor: Actor, candidate_id: UUID) -> None:
 
     Args:
         db: The current transaction.
-        actor: The signed-in administrator.
+        actor: The owner, or an administrator who can open it.
         candidate_id: Who.
     """
-    actor.require(Permission.DELETE)
-    get(db, candidate_id)
+    if not actor.owns(get(db, actor, candidate_id)):
+        actor.require(Permission.DELETE)
     everyone = identity.family(db, candidate_id)
     # A merge that was undone copied values into the other person's log.
     merges = db.scalars(
@@ -544,7 +527,7 @@ def save_entry(
             and employer.
     """
     actor.require(Permission.EDIT)
-    candidate = get(db, candidate_id)
+    candidate = get(db, actor, candidate_id, edit=True)
     values = data.model_dump()
     row: Position | Education
     model: type[Position] | type[Education] = Education
@@ -590,7 +573,7 @@ def remove_entry(
         entry_id: The entry to remove.
     """
     actor.require(Permission.EDIT)
-    candidate = get(db, candidate_id)
+    candidate = get(db, actor, candidate_id, edit=True)
     row = _find_entry(db, model, candidate_id, entry_id)
     schema = PositionIn if model is Position else EducationIn
     values = {field: getattr(row, field) for field in schema.model_fields}

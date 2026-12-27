@@ -1,22 +1,24 @@
 import { execFileSync } from 'node:child_process';
 import { expect, type Page } from '@playwright/test';
 
-export const PASSWORD = 'correct horse battery';
-
-/** Runs the real command line to get an administrator's first password link. */
-export function adminLink(email: string, name = 'Alex Admin'): string {
-  const output = execFileSync('uv', ['run', 'candidatus', 'create-admin', email, name], {
+/** Runs the app's real command line and returns the sign-in link it prints. */
+function command(...words: string[]): string {
+  const output = execFileSync('uv', ['run', 'candidatus', ...words], {
     cwd: '../backend', env: { ...process.env, CANDIDATUS_ENV: 'test' }, encoding: 'utf8',
   });
   return /http\S+/.exec(output)?.[0] ?? '';
 }
 
-/** Chooses a password with a link, and checks it signs in. */
+/** Makes an administrator and their first sign-in link. */
+export const adminLink = (email: string, name = 'Alex Admin'): string => command('create-admin', email, name);
+
+/** Makes a sign-in link for someone who was invited. */
+export const signInLink = (email: string): string => command('sign-in-link', email);
+
+/** Signs in with a link, and checks that it works. */
 export async function join(page: Page, link: string): Promise<void> {
   await page.goto(link);
-  await page.getByLabel('New password').fill(PASSWORD);
-  await page.getByLabel('Repeat it').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Save and sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 }
 

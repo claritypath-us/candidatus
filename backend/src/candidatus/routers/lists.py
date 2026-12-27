@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 
 from candidatus import schemas
 from candidatus.deps import Db, Me
-from candidatus.models import Tag, Term
+from candidatus.models import Term
 from candidatus.services import terms
 
 router = APIRouter(tags=["Lists"])
@@ -33,13 +33,12 @@ def update_term(db: Db, actor: Me, term_id: UUID, data: schemas.TermUpdate) -> s
 
 
 @router.get("/tags")
-def list_tags(db: Db, _: Me) -> list[schemas.TagOut]:
-    """List every tag."""
-    query = select(Tag).order_by(Tag.normalized_name)
-    return [schemas.TagOut.model_validate(tag) for tag in db.scalars(query)]
+def list_tags(db: Db, actor: Me) -> list[schemas.TagOut]:
+    """List the tags on candidates that you may open."""
+    return [schemas.TagOut.model_validate(tag) for tag in terms.visible_tags(db, actor)]
 
 
 @router.delete("/tags/{tag_id}", status_code=204)
 def delete_tag(db: Db, actor: Me, tag_id: UUID) -> None:
-    """Remove a tag from every candidate."""
+    """Remove a tag from every candidate that you may change."""
     terms.delete_tag(db, actor, tag_id)

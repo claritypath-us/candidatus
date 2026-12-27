@@ -9,22 +9,9 @@ from candidatus import schemas
 from candidatus.access import Permission
 from candidatus.deps import Db, Me
 from candidatus.models import User
-from candidatus.services import auth
+from candidatus.services import auth, sharing
 
 router = APIRouter(tags=["People"])
-
-
-def _out(user: User) -> schemas.UserOut:
-    """Describe a person to an administrator."""
-    return schemas.UserOut(
-        id=user.id,
-        name=user.name,
-        email=user.email,
-        role=user.role,
-        is_active=user.is_active,
-        created_at=user.created_at,
-        has_password=user.password_hash is not None,
-    )
 
 
 @router.get("/people")
@@ -37,25 +24,23 @@ def list_people(db: Db, _: Me) -> list[schemas.Person]:
 def list_users(db: Db, actor: Me) -> list[schemas.UserOut]:
     """List accounts. Administrators only."""
     actor.require(Permission.MANAGE_USERS)
-    return [_out(user) for user in db.scalars(select(User).order_by(User.name))]
+    return auth.people(db)
 
 
 @router.post("/users", status_code=201)
 def create_user(db: Db, actor: Me, data: schemas.UserCreate) -> schemas.UserOut:
-    """Add a person. Make them a password link next, so they can sign in."""
+    """Invite a person. They sign in with the Google account that has this address."""
     actor.require(Permission.MANAGE_USERS)
-    return _out(auth.create_user(db, actor, data))
+    return auth.person(db, auth.create_user(db, actor, data).id)
 
 
 @router.patch("/users/{user_id}")
 def update_user(db: Db, actor: Me, user_id: UUID, data: schemas.UserUpdate) -> schemas.UserOut:
     """Change a person's name or role, or turn their account on or off."""
-    return _out(auth.update_user(db, actor, user_id, data))
+    return auth.person(db, auth.update_user(db, actor, user_id, data).id)
 
 
-@router.post("/users/{user_id}/password-link", status_code=201)
-def create_password_link(db: Db, actor: Me, user_id: UUID) -> schemas.PasswordLinkOut:
-    """Make a one-time link for choosing a password. It replaces any earlier link."""
-    actor.require(Permission.MANAGE_USERS)
-    token, expires = auth.create_link(db, actor, auth.get_user(db, user_id))
-    return schemas.PasswordLinkOut(token=token, expires_at=expires)
+@router.post("/users/{user_id}/hand-over")
+def hand_over(db: Db, actor: Me, user_id: UUID, data: schemas.OwnerIn) -> schemas.HandedOver:
+    """Give all candidates of someone whose access is off to someone else."""
+    return schemas.HandedOver(candidates=sharing.hand_over(db, actor, user_id, data.owner_id))

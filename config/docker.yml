@@ -4,6 +4,7 @@ environment: docker
 server:
   host: 127.0.0.1
   port: 8020
+  public_url: ${CANDIDATUS_PUBLIC_URL:-http://127.0.0.1:8020}   # Google sends people back here
   base_path: /candidatus
   static_dir: /app/static
 database:
@@ -18,10 +19,14 @@ auth:
   cookie_secure: ${CANDIDATUS_COOKIE_SECURE:-false}
   idle_hours: 12
   max_days: 7
-  link_hours: 48
-  max_failed_logins: 8
-  failed_login_minutes: 15
-  min_password_length: 12
+  link_minutes: 60            # one-time links from `candidatus sign-in-link`
+  google:                     # an empty id or secret is read from the vault
+    authorize_url: https://accounts.google.com/o/oauth2/v2/auth
+    token_url: https://oauth2.googleapis.com/token
+    client_id: ${CANDIDATUS_GOOGLE_CLIENT_ID:-}
+    client_secret: ${CANDIDATUS_GOOGLE_CLIENT_SECRET:-}
+    client_id_key: GOOGLE_CLIENT_ID
+    client_secret_key: GOOGLE_CLIENT_SECRET
 search:
   language: english
   page_size: 25

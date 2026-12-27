@@ -143,12 +143,12 @@ def test_merges_are_undone_in_reverse(admin, add, find):
     assert find() == ["D Ruiz"]
 
 
-def test_who_may_merge(admin, add, join):
-    kept, other = add(), add()
-    assert merge(admin, kept, kept).status_code == 400
-    assert merge(join("researcher"), kept, other).status_code == 403
+def test_who_may_merge(add, join):
+    recruiter, researcher = join("recruiter"), join("researcher")
+    kept, other = add(recruiter), add(recruiter)
+    assert merge(recruiter, kept, kept).status_code == 400
+    assert merge(researcher, add(researcher), add(researcher)).status_code == 403
     assert join("read_only").get("/duplicates").status_code == 403
-    recruiter = join("recruiter")
     done = merge(recruiter, kept, other)
     assert done.status_code == 200
     undo = f"/merges/{done.json()['merges'][0]['id']}/undo"

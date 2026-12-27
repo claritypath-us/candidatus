@@ -11,7 +11,16 @@ from fastapi.responses import StreamingResponse
 from candidatus import schemas
 from candidatus.deps import Db, Me
 from candidatus.models import Education, Position
-from candidatus.services import candidates, dashboard, export, identity, merging, notes, search
+from candidatus.services import (
+    candidates,
+    dashboard,
+    export,
+    identity,
+    merging,
+    notes,
+    search,
+    sharing,
+)
 
 router = APIRouter(tags=["Candidates"])
 
@@ -39,7 +48,7 @@ def list_candidates(
 @router.post("/candidates", status_code=201)
 def create_candidate(db: Db, actor: Me, data: schemas.CandidateCreate) -> schemas.CandidateOut:
     """Add a candidate."""
-    return candidates.profile(db, candidates.create(db, actor, data))
+    return candidates.profile(db, actor, candidates.create(db, actor, data))
 
 
 def _chunks(file: IO[bytes]) -> Iterator[bytes]:
@@ -64,7 +73,7 @@ def export_candidates(db: Db, actor: Me, data: schemas.ExportRequest) -> Streami
 def get_candidate(db: Db, actor: Me, candidate_id: UUID) -> schemas.CandidateOut:
     """Read a complete profile."""
     # An old link to a merged record shows the record it is part of now.
-    result = candidates.profile(db, identity.resolve(db, candidate_id))
+    result = candidates.profile(db, actor, identity.resolve(db, candidate_id))
     candidates.note_view(db, actor, result.id)
     return result
 
@@ -75,34 +84,49 @@ def update_candidate(
 ) -> schemas.CandidateOut:
     """Change the fields that are sent. Every change is logged with its old value."""
     candidates.change(db, actor, candidate_id, data)
-    return candidates.profile(db, candidate_id)
+    return candidates.profile(db, actor, candidate_id)
 
 
 @router.delete("/candidates/{candidate_id}", status_code=204)
 def erase_candidate(db: Db, actor: Me, candidate_id: UUID) -> None:
-    """Permanently delete a candidate for a privacy request. Administrators only."""
+    """Permanently delete a candidate. Its owner may, and administrators who can open it."""
     candidates.erase(db, actor, candidate_id)
+
+
+@router.put("/candidates/{candidate_id}/sharing")
+def share_candidate(
+    db: Db, actor: Me, candidate_id: UUID, data: schemas.SharingIn
+) -> schemas.CandidateOut:
+    """Let everyone who can sign in see or edit a candidate, or make it private. Owner only."""
+    sharing.share(db, actor, candidate_id, data.sharing)
+    return candidates.profile(db, actor, candidate_id)
+
+
+@router.put("/candidates/{candidate_id}/owner", status_code=204)
+def give_candidate(db: Db, actor: Me, candidate_id: UUID, data: schemas.OwnerIn) -> None:
+    """Make someone else the owner. You can no longer open the candidate if it is private."""
+    sharing.give(db, actor, candidate_id, data.owner_id)
 
 
 @router.post("/candidates/{candidate_id}/archive")
 def archive_candidate(db: Db, actor: Me, candidate_id: UUID) -> schemas.CandidateOut:
     """Archive a candidate. The record stays complete and searchable."""
     candidates.set_archived(db, actor, candidate_id, archived=True)
-    return candidates.profile(db, candidate_id)
+    return candidates.profile(db, actor, candidate_id)
 
 
 @router.post("/candidates/{candidate_id}/restore")
 def restore_candidate(db: Db, actor: Me, candidate_id: UUID) -> schemas.CandidateOut:
     """Bring a candidate back from the archive."""
     candidates.set_archived(db, actor, candidate_id, archived=False)
-    return candidates.profile(db, candidate_id)
+    return candidates.profile(db, actor, candidate_id)
 
 
 @router.post("/candidates/{candidate_id}/verify")
 def verify_candidate(db: Db, actor: Me, candidate_id: UUID) -> schemas.CandidateOut:
     """Record that you have just checked this profile."""
     candidates.mark_verified(db, actor, candidate_id)
-    return candidates.profile(db, candidate_id)
+    return candidates.profile(db, actor, candidate_id)
 
 
 @router.get("/duplicates")
@@ -125,13 +149,13 @@ def merge_candidate(
 ) -> schemas.CandidateOut:
     """Merge another record into this one, which keeps its id. It can be undone."""
     merging.merge(db, actor, candidate_id, data.candidate_id, set(data.take))
-    return candidates.profile(db, candidate_id)
+    return candidates.profile(db, actor, candidate_id)
 
 
 @router.post("/merges/{merge_id}/undo")
 def undo_merge(db: Db, actor: Me, merge_id: UUID) -> schemas.CandidateOut:
     """Separate two records again. Returns the one that was merged."""
-    return candidates.profile(db, merging.undo(db, actor, merge_id))
+    return candidates.profile(db, actor, merging.undo(db, actor, merge_id))
 
 
 @router.post("/candidates/{candidate_id}/positions", status_code=201)
@@ -140,7 +164,7 @@ def add_position(
 ) -> schemas.CandidateOut:
     """Add a job. A current job also sets the candidate's current title and employer."""
     candidates.save_entry(db, actor, candidate_id, data)
-    return candidates.profile(db, candidate_id)
+    return candidates.profile(db, actor, candidate_id)
 
 
 @router.put("/candidates/{candidate_id}/positions/{position_id}")
@@ -149,7 +173,7 @@ def update_position(
 ) -> schemas.CandidateOut:
     """Replace a job."""
     candidates.save_entry(db, actor, candidate_id, data, position_id)
-    return candidates.profile(db, candidate_id)
+    return candidates.profile(db, actor, candidate_id)
 
 
 @router.delete("/candidates/{candidate_id}/positions/{position_id}")
@@ -158,7 +182,7 @@ def remove_position(
 ) -> schemas.CandidateOut:
     """Remove a job. The history keeps its contents."""
     candidates.remove_entry(db, actor, candidate_id, Position, position_id)
-    return candidates.profile(db, candidate_id)
+    return candidates.profile(db, actor, candidate_id)
 
 
 @router.post("/candidates/{candidate_id}/education", status_code=201)
@@ -167,7 +191,7 @@ def add_education(
 ) -> schemas.CandidateOut:
     """Add a degree, certification or license."""
     candidates.save_entry(db, actor, candidate_id, data)
-    return candidates.profile(db, candidate_id)
+    return candidates.profile(db, actor, candidate_id)
 
 
 @router.put("/candidates/{candidate_id}/education/{education_id}")
@@ -176,7 +200,7 @@ def update_education(
 ) -> schemas.CandidateOut:
     """Replace an education entry."""
     candidates.save_entry(db, actor, candidate_id, data, education_id)
-    return candidates.profile(db, candidate_id)
+    return candidates.profile(db, actor, candidate_id)
 
 
 @router.delete("/candidates/{candidate_id}/education/{education_id}")
@@ -185,7 +209,7 @@ def remove_education(
 ) -> schemas.CandidateOut:
     """Remove an education entry. The history keeps its contents."""
     candidates.remove_entry(db, actor, candidate_id, Education, education_id)
-    return candidates.profile(db, candidate_id)
+    return candidates.profile(db, actor, candidate_id)
 
 
 @router.get("/candidates/{candidate_id}/history")

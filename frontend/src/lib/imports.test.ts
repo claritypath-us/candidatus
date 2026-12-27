@@ -22,7 +22,7 @@ test('a paused batch still finishes the file being read', () => {
 });
 
 test('only real disagreements are shown before a merge', () => {
-  const person = (values: object) => ({ relationship_status: 'new', owner: null, ...values }) as unknown as Schemas['CandidateOut'];
+  const person = (values: object) => ({ relationship_status: 'new', ...values }) as unknown as Schemas['CandidateOut'];
   const one = person({ current_title: 'CFO', location_city: 'Boston', source: null });
   expect(differences(one, person({ current_title: 'cfo ', location_city: 'Atlanta', source: 'Referral' }))).toEqual([{ field: 'location_city', kept: 'Boston', other: 'Atlanta' }]);
   expect(differences(person({}), person({ relationship_status: 'do_not_contact' }))).toEqual([]);

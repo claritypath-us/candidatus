@@ -23,6 +23,9 @@ Progress: `STATUS.md`; update it with every milestone.
   must leave out records with `merged_into_id`.
 - Header on every screen: app logo (`brand/`) top left, ClarityPath logo top right, linking to
   claritypath.us.
+- Candidates are private to their owner unless shared, for administrators too. Every query that lists,
+  counts or matches candidates needs `actor.sees()`; single records go through `actor.allow`. Never hint
+  that a private record exists.
 - Restricted notes must stay hidden from roles without `restricted_notes` in every path: lists,
   history, search, dashboard, export, and later AI prompts.
 - Check permissions in services or endpoints with `actor.require`, never only in the page.

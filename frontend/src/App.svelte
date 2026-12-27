@@ -11,10 +11,10 @@
   import Duplicates from './lib/views/Duplicates.svelte';
   import ImportList from './lib/views/ImportList.svelte';
   import Merge from './lib/views/Merge.svelte';
-  import Password from './lib/views/Password.svelte';
   import Review from './lib/views/Review.svelte';
   import Settings from './lib/views/Settings.svelte';
   import SignIn from './lib/views/SignIn.svelte';
+  import SignInLink from './lib/views/SignInLink.svelte';
 
   const NAV = [['', 'Dashboard'], ['candidates', 'Candidates'], ['settings', 'Settings']] as const;
   const parts = $derived(route().parts);
@@ -48,10 +48,10 @@
 
 {#if !app.ready}
   <p class="p-10 text-center text-muted">Opening…</p>
-{:else if parts[0] === 'password'}
-  {@render bar()}<main id="main" tabindex="-1" class="mx-auto max-w-md px-4 py-10"><Password token={parts[1] ?? ''} /></main>
+{:else if parts[0] === 'link'}
+  {@render bar()}<main id="main" tabindex="-1" class="mx-auto max-w-md px-4 py-10"><SignInLink token={parts[1] ?? ''} /></main>
 {:else if !app.me}
-  {@render bar()}<main id="main" tabindex="-1" class="mx-auto max-w-md px-4 py-10"><SignIn /></main>
+  {@render bar()}<main id="main" tabindex="-1" class="mx-auto max-w-md px-4 py-10"><SignIn problem={parts[0] === 'sign-in' ? parts[1] : undefined} /></main>
 {:else}
   {@render bar()}
   <div class="mx-auto max-w-[96rem] lg:flex lg:gap-8 lg:px-6">

@@ -11,11 +11,11 @@ from collections.abc import Iterable
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, and_, case, delete, exists, func, insert, or_, select
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session, aliased, joinedload
 
 from candidatus.access import Actor, Permission
 from candidatus.enums import ContactKind, DocumentStatus, IdentityKind
-from candidatus.errors import AppError, NotFoundError
+from candidatus.errors import AppError
 from candidatus.models import Candidate, DifferentPeople, Document, IdentityKey
 from candidatus.schemas import CandidateUpdate, DuplicatePage, DuplicatePair, Match, SimilarResume
 from candidatus.text import normalize, normalize_contact
@@ -207,9 +207,10 @@ def _strongest(rows: Iterable[tuple[UUID, IdentityKind]]) -> dict[UUID, Identity
     return dict(ordered[:_MAX_MATCHES])
 
 
-def _matches(db: Session, found: dict[UUID, IdentityKind]) -> list[Match]:
+def _matches(db: Session, actor: Actor, found: dict[UUID, IdentityKind]) -> list[Match]:
     """Describe the people who were found."""
-    people = {row.id: row for row in db.scalars(select(Candidate).where(Candidate.id.in_(found)))}
+    query = select(Candidate).where(Candidate.id.in_(found), actor.sees())
+    people = {row.id: row for row in db.scalars(query.options(joinedload(Candidate.owner)))}
     return [
         Match(
             id=person.id,
@@ -217,17 +218,20 @@ def _matches(db: Session, found: dict[UUID, IdentityKind]) -> list[Match]:
             current_title=person.current_title,
             current_employer=person.current_employer,
             reason=REASONS[kind],
+            owner=person.owner.name,
+            can_edit=actor.may_edit(person),
         )
         for record, kind in found.items()
         if (person := people.get(record))
     ]
 
 
-def people_like(db: Session, person: CandidateUpdate) -> list[Match]:
+def people_like(db: Session, actor: Actor, person: CandidateUpdate) -> list[Match]:
     """Find candidates who may be the person in a spreadsheet row.
 
     Args:
         db: The current transaction.
+        actor: Whose row it is. Records private to others are never mentioned.
         person: The details in the row.
 
     Returns:
@@ -241,17 +245,21 @@ def people_like(db: Session, person: CandidateUpdate) -> list[Match]:
         return []
     rows = db.execute(
         select(IdentityKey.candidate_id, IdentityKey.kind)
-        .where(IdentityKey.candidate_id.is_not(None), or_(*keys))
+        .join(Candidate, Candidate.id == IdentityKey.candidate_id)
+        .where(or_(*keys), actor.sees())
         .limit(_MAX_SHARED)
     )
-    return _matches(db, _strongest((record, kind) for record, kind in rows if record))
+    return _matches(db, actor, _strongest((record, kind) for record, kind in rows if record))
 
 
-def of_document(db: Session, document_id: UUID) -> tuple[list[Match], list[SimilarResume]]:
+def of_document(
+    db: Session, actor: Actor, document_id: UUID
+) -> tuple[list[Match], list[SimilarResume]]:
     """Find who a resume may belong to, and other waiting resumes like it.
 
     Args:
         db: The current transaction.
+        actor: Who is asking. Records private to others are never mentioned.
         document_id: Which resume.
 
     Returns:
@@ -268,10 +276,14 @@ def of_document(db: Session, document_id: UUID) -> tuple[list[Match], list[Simil
         .limit(_MAX_SHARED)
     )
     person = func.coalesce(other.candidate_id, Document.candidate_id)
-    people = db.execute(shared.add_columns(person).where(person.is_not(None)))
+    people = db.execute(
+        shared.add_columns(person).join(Candidate, Candidate.id == person).where(actor.sees())
+    )
     twins = db.execute(
         shared.add_columns(Document.id).where(
-            Document.id != document_id, Document.status != DocumentStatus.DONE
+            Document.id != document_id,
+            Document.status != DocumentStatus.DONE,
+            Document.uploaded_by == actor.user.id,
         )
     )
     similar = _strongest((record, kind) for kind, record in twins)
@@ -279,7 +291,7 @@ def of_document(db: Session, document_id: UUID) -> tuple[list[Match], list[Simil
         db.execute(select(Document.id, Document.filename).where(Document.id.in_(similar))).all()
     )
     return (
-        _matches(db, _strongest((record, kind) for kind, record in people)),
+        _matches(db, actor, _strongest((record, kind) for kind, record in people)),
         [
             SimilarResume(id=record, filename=names[record], reason=REASONS[kind])
             for record, kind in similar.items()
@@ -287,8 +299,11 @@ def of_document(db: Session, document_id: UUID) -> tuple[list[Match], list[Simil
     )
 
 
-def document_has_match() -> ColumnElement[bool]:
+def document_has_match(actor: Actor) -> ColumnElement[bool]:
     """Build a condition: the document may belong to someone already here, or have a twin.
+
+    Args:
+        actor: Who is asking. Records private to others do not count.
 
     Returns:
         A condition for a query that selects from ``Document``.
@@ -298,7 +313,13 @@ def document_has_match() -> ColumnElement[bool]:
         mine.document_id == Document.id,
         other.kind == mine.kind,
         other.value == mine.value,
-        or_(other.document_id.is_(None), other.document_id != Document.id),
+        or_(
+            other.candidate_id.in_(select(Candidate.id).where(actor.sees())),
+            and_(
+                other.document_id != Document.id,
+                other.document_id.in_(select(Document.id).where(actor.sees_document())),
+            ),
+        ),
     )
 
 
@@ -321,11 +342,14 @@ def duplicates(db: Session, actor: Actor, page: int) -> DuplicatePage:
     actor.require(Permission.EDIT)
     one, two = aliased(IdentityKey), aliased(IdentityKey)
     strength = func.min(case(_STRENGTH, value=one.kind))
+    visible = select(Candidate.id).where(actor.sees())
     pairs = (
         select(one.candidate_id.label("first"), two.candidate_id.label("second"), strength)
         .join(two, and_(two.kind == one.kind, two.value == one.value))
         .where(
             one.candidate_id < two.candidate_id,
+            one.candidate_id.in_(visible),
+            two.candidate_id.in_(visible),
             ~exists().where(
                 DifferentPeople.first_id == one.candidate_id,
                 DifferentPeople.second_id == two.candidate_id,
@@ -343,8 +367,18 @@ def duplicates(db: Session, actor: Actor, page: int) -> DuplicatePage:
     items = []
     for first, second, place in rows:
         if first and second:  # Always true; the columns also hold resumes' keys.
-            left, right = _matches(db, dict.fromkeys((first, second), kinds[place]))
-            items.append(DuplicatePair(first=left, second=right, reason=REASONS[kinds[place]]))
+            left, right = _matches(db, actor, dict.fromkeys((first, second), kinds[place]))
+            both = select(func.count()).where(
+                Candidate.id.in_([first, second]), Candidate.owner_id == actor.user.id
+            )
+            items.append(
+                DuplicatePair(
+                    first=left,
+                    second=right,
+                    reason=REASONS[kinds[place]],
+                    can_merge=actor.can(Permission.ARCHIVE) and db.scalar(both) == 2,  # noqa: PLR2004
+                )
+            )
     return DuplicatePage(items=items, total=total, page=page, page_size=_PAGE)
 
 
@@ -359,13 +393,12 @@ def mark_different(db: Session, actor: Actor, one: UUID, two: UUID) -> None:
 
     Raises:
         AppError: If both are the same record.
-        NotFoundError: If one of them does not exist.
     """
     actor.require(Permission.EDIT)
     if one == two:
         raise AppError("Choose two different profiles.")
     first, second = _pair(one, two)
-    if db.get(Candidate, first) is None or db.get(Candidate, second) is None:
-        raise NotFoundError("That candidate does not exist.")
+    for candidate_id in (first, second):
+        actor.allow(db.get(Candidate, candidate_id))
     if db.get(DifferentPeople, (first, second)) is None:
         db.add(DifferentPeople(first_id=first, second_id=second, decided_by=actor.user.id))

@@ -16,7 +16,6 @@ export interface CandidateFields extends Record<TextField, string> {
   career_status: Schemas['CareerStatus'] | null;
   relationship_status: Schemas['Relationship'];
   relocation: Schemas['Relocation'] | null;
-  owner_id: string | null;
   contacts: Contact[];
   tags: string[];
   skills: string[];
@@ -24,14 +23,13 @@ export interface CandidateFields extends Record<TextField, string> {
 }
 
 /** Fills the form from a saved candidate, or leaves it empty for a new one. */
-export function fieldsOf(person: Person | undefined, owner: string | null): CandidateFields {
+export function fieldsOf(person?: Person): CandidateFields {
   const text = Object.fromEntries(TEXT_FIELDS.map((name) => [name, person?.[name] ?? ''])) as Record<TextField, string>;
   return {
     ...text,
     career_status: person?.career_status ?? null,
     relationship_status: person?.relationship_status ?? 'new',
     relocation: person?.relocation ?? null,
-    owner_id: person ? (person.owner?.id ?? null) : owner,
     contacts: person?.contacts.map(({ kind, value }) => ({ kind, value })) ?? [],
     tags: person?.tags.map((tag) => tag.name) ?? [],
     skills: person?.terms.filter((term) => term.kind === 'skill').map((term) => term.name) ?? [],
@@ -83,7 +81,7 @@ const MERGE_FIELDS = [
   'first_name', 'middle_name', 'last_name', 'preferred_name', 'suffix', 'current_title', 'current_employer', 'career_status',
   'relationship_status', 'location_city', 'location_state', 'location_country', 'preferred_location', 'relocation', 'source', 'profile_summary',
 ] as const satisfies readonly Schemas['MergeIn']['take'][number][];
-export type MergeField = (typeof MERGE_FIELDS)[number] | 'owner_id';
+export type MergeField = (typeof MERGE_FIELDS)[number];
 
 /** Lists where two profiles both have a value and the values differ. */
 export function differences(kept: Person, other: Person): { field: MergeField; kept: string; other: string }[] {
@@ -94,6 +92,5 @@ export function differences(kept: Person, other: Person): { field: MergeField; k
     if (field === 'relationship_status' && [mine, theirs].includes('do_not_contact')) continue;
     if (mine && theirs && !same(mine, theirs)) found.push({ field, kept: mine, other: theirs });
   }
-  if (kept.owner && other.owner?.is_active && kept.owner.id !== other.owner.id) found.push({ field: 'owner_id', kept: kept.owner.name, other: other.owner.name });
   return found;
 }

@@ -10,20 +10,23 @@ from sqlalchemy import (
     Integer,
     Select,
     String,
+    Uuid,
     and_,
     case,
     cast,
     exists,
+    false,
     func,
+    literal,
     or_,
     select,
 )
-from sqlalchemy.dialects.postgresql import REGCONFIG
-from sqlalchemy.orm import InstrumentedAttribute, Session, selectinload
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.orm import InstrumentedAttribute, Session, joinedload, selectinload
 
 from candidatus.access import Actor, Permission
 from candidatus.config import get_settings
-from candidatus.enums import InteractionType, TermKind
+from candidatus.enums import InteractionType, OrganizationKind, TermKind
 from candidatus.models import (
     Candidate,
     CandidateSearch,
@@ -34,9 +37,17 @@ from candidatus.models import (
     Position,
     Term,
 )
-from candidatus.schemas import CandidateFilters, CandidatePage, CandidateRow, PagedFilters
-from candidatus.text import fold, normalize
+from candidatus.schemas import (
+    CandidateFilters,
+    CandidatePage,
+    CandidateRow,
+    Evidence,
+    PagedFilters,
+)
+from candidatus.services import evidence, meaning, organizations, words
+from candidatus.text import state_forms, variants
 
+_SHORT_FORM = 4
 _ALL_OF = {TermKind.SKILL, TermKind.LEADERSHIP}
 Text = InstrumentedAttribute[str] | InstrumentedAttribute[str | None]
 
@@ -121,24 +132,23 @@ def _term_conditions(db: Session, term_ids: Iterable[UUID]) -> list[ColumnElemen
     ]
 
 
-def _word_match(actor: Actor, words: str) -> tuple[ColumnElement[bool], ColumnElement[Any]]:
+def _word_match(actor: Actor, typed: str) -> tuple[ColumnElement[bool], ColumnElement[Any]]:
     """Match search words, and rank by where they were found."""
     allowed = actor.can(Permission.RESTRICTED_NOTES)
     text = CandidateSearch.full_text if allowed else CandidateSearch.team_text
-    language = cast(get_settings().search.language, REGCONFIG)
-    query = func.websearch_to_tsquery(language, fold(words))
+    node = words.parse(typed)
+    if node is None:
+        return false(), literal(0)
+    query = words.to_query(node)
+    matching = select(CandidateSearch.candidate_id).where(text.op("@@")(query))
     # Also match the start or middle of a name, which word search cannot.
-    in_name = and_(
-        *(
-            Candidate.normalized_name.contains(part, autoescape=True)
-            for part in normalize(words).split()
-        )
+    plain = words.plain_words(node)
+    in_name = (
+        and_(*(Candidate.normalized_name.contains(word, autoescape=True) for word in plain))
+        if plain
+        else false()
     )
-    found = Candidate.id.in_(
-        select(CandidateSearch.candidate_id)
-        .where(text.op("@@")(query))
-        .union(select(Candidate.id).where(in_name))
-    )
+    found = Candidate.id.in_(matching.union(select(Candidate.id).where(in_name)))
     rank = (
         select(func.ts_rank_cd(text, query))
         .where(CandidateSearch.candidate_id == Candidate.id)
@@ -148,31 +158,60 @@ def _word_match(actor: Actor, words: str) -> tuple[ColumnElement[bool], ColumnEl
     return found, case((in_name, 10), else_=0) + rank
 
 
+def _title(text: str, *columns: Text) -> ColumnElement[bool]:
+    """Match a job title. Short forms such as COO match only as a whole word."""
+    found = []
+    for form in variants(text):
+        if len(form) <= _SHORT_FORM and form.isalpha():
+            found += [column.regexp_match(rf"\m{form}\M", "i") for column in columns]
+        else:
+            found.append(_contains(form, *columns))
+    return or_(*found)
+
+
+def _place(text: str) -> ColumnElement[bool]:
+    """Match a place. States match by their code and their name."""
+    whole = func.concat_ws(
+        ", ", Candidate.location_city, Candidate.location_state, Candidate.location_country
+    )
+    state = state_forms(text)
+    if state is None:
+        return cast(whole, String).icontains(text, autoescape=True)
+    code, name = state
+    in_state = func.lower(Candidate.location_state).in_([code, name])
+    return (
+        in_state
+        if len(text) == len(code)
+        else or_(in_state, cast(whole, String).icontains(name, autoescape=True))
+    )
+
+
 def _text_conditions(filters: CandidateFilters) -> list[ColumnElement[bool]]:
     """Match the filters that are typed as text."""
     found = []
     if filters.title:
-        match = _contains(filters.title, Candidate.current_title)
+        match = _title(filters.title, Candidate.current_title)
         if filters.past_titles:
-            match = or_(match, _job(_contains(filters.title, Position.title)))
+            match = or_(match, _job(_title(filters.title, Position.title)))
         found.append(match)
     if filters.employer:
         found.append(
             or_(
                 _contains(filters.employer, Candidate.current_employer),
                 _job(_contains(filters.employer, Position.employer)),
+                *organizations.matches(OrganizationKind.COMPANY, filters.employer),
             )
         )
     if filters.location:
-        place = func.concat_ws(
-            ", ", Candidate.location_city, Candidate.location_state, Candidate.location_country
-        )
-        found.append(cast(place, String).icontains(filters.location, autoescape=True))
+        found.append(_place(filters.location))
     if filters.education:
         columns = (Education.institution, Education.degree, Education.field_of_study)
         found.append(
-            exists().where(
-                Education.candidate_id == Candidate.id, _contains(filters.education, *columns)
+            or_(
+                exists().where(
+                    Education.candidate_id == Candidate.id, _contains(filters.education, *columns)
+                ),
+                *organizations.matches(OrganizationKind.SCHOOL, filters.education),
             )
         )
     return found
@@ -200,7 +239,7 @@ def build(db: Session, actor: Actor, filters: CandidateFilters) -> Select[Candid
 
     Args:
         db: The current transaction.
-        actor: The signed-in person; restricted notes count only if they may read them.
+        actor: The signed-in person; only what they may read counts.
         filters: What to look for.
 
     Returns:
@@ -208,6 +247,7 @@ def build(db: Session, actor: Actor, filters: CandidateFilters) -> Select[Candid
     """
     conditions = [
         Candidate.merged_into_id.is_(None),
+        actor.sees(),
         *_text_conditions(filters),
         *_date_conditions(filters),
         *_term_conditions(db, filters.term),
@@ -220,6 +260,9 @@ def build(db: Session, actor: Actor, filters: CandidateFilters) -> Select[Candid
         conditions.append(Candidate.relationship_status.in_(filters.status))
     if filters.owner:
         conditions.append(Candidate.owner_id == filters.owner)
+    if filters.scope:
+        mine = Candidate.owner_id == actor.user.id
+        conditions.append(mine if filters.scope == "mine" else ~mine)
     if filters.board:
         conditions.append(_job(Position.board_experience.is_(True)))
     if filters.ma:
@@ -241,6 +284,13 @@ def build(db: Session, actor: Actor, filters: CandidateFilters) -> Select[Candid
         match, rank = _word_match(actor, filters.q)
         conditions.append(match)
         orders["relevance"] = rank.desc()
+    if filters.about:
+        # Everything else narrows the search first, so good matches are not crowded out.
+        closest = meaning.nearest(db, filters.about, *conditions)
+        conditions.append(Candidate.id.in_(closest))
+        if closest:
+            order = func.array_position(cast(closest, ARRAY(Uuid)), Candidate.id)
+            orders["relevance"] = order.asc()
     sort = filters.sort or "relevance"
     return select(Candidate).where(*conditions).order_by(orders[sort], newest, Candidate.id)
 
@@ -261,19 +311,25 @@ def page(db: Session, actor: Actor, filters: PagedFilters) -> CandidatePage:
     total = db.scalar(select(func.count()).select_from(query.order_by(None).subquery())) or 0
     rows = db.execute(
         query.add_columns(last_contact())
-        .options(selectinload(Candidate.tags))
+        .options(selectinload(Candidate.tags), joinedload(Candidate.owner))
         .offset((filters.page - 1) * size)
         .limit(size)
-    )
+    ).all()
+    reasons = evidence.explain(db, actor, filters, [person.id for person, _ in rows])
     return CandidatePage(
-        items=[_row(person, contacted) for person, contacted in rows],
+        items=[_row(actor, person, contacted, reasons) for person, contacted in rows],
         total=total,
         page=filters.page,
         page_size=size,
     )
 
 
-def _row(person: Candidate, contacted: date | None) -> CandidateRow:
+def _row(
+    actor: Actor,
+    person: Candidate,
+    contacted: date | None,
+    reasons: dict[UUID, list[Evidence]],
+) -> CandidateRow:
     """Build a list row."""
     place = [person.location_city, person.location_state, person.location_country]
     return CandidateRow(
@@ -287,4 +343,8 @@ def _row(person: Candidate, contacted: date | None) -> CandidateRow:
         last_contact_on=contacted,
         created_at=person.created_at,
         archived_at=person.archived_at,
+        owner=person.owner.name,
+        sharing=person.sharing,
+        is_mine=actor.owns(person),
+        evidence=reasons.get(person.id, []),
     )

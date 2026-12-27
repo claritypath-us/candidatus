@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session
 
 from candidatus.access import Actor, Permission
 from candidatus.config import read_yaml
-from candidatus.enums import TermKind
-from candidatus.errors import AppError, ConflictError, NotFoundError
-from candidatus.models import CandidateTag, CandidateTerm, Position, Tag, Term
+from candidatus.enums import Sharing, TermKind
+from candidatus.errors import AppError, ConflictError, ForbiddenError, NotFoundError
+from candidatus.models import Candidate, CandidateTag, CandidateTerm, Position, Tag, Term
 from candidatus.schemas import TermCreate, TermUpdate
 from candidatus.services import audit
 from candidatus.services.index import reindex
@@ -172,8 +172,26 @@ def find_or_create_tags(db: Session, names: Iterable[str]) -> list[Tag]:
     return list(found.values())
 
 
+def visible_tags(db: Session, actor: Actor) -> list[Tag]:
+    """List the tags on candidates that this person may open.
+
+    Args:
+        db: The current transaction.
+        actor: The signed-in person.
+
+    Returns:
+        Tags by name. The name of a tag can itself be private, so others are left out.
+    """
+    used = (
+        select(CandidateTag.tag_id)
+        .join(Candidate, Candidate.id == CandidateTag.candidate_id)
+        .where(actor.sees())
+    )
+    return list(db.scalars(select(Tag).where(Tag.id.in_(used)).order_by(Tag.normalized_name)))
+
+
 def delete_tag(db: Session, actor: Actor, tag_id: UUID) -> None:
-    """Remove a tag from every candidate.
+    """Remove a tag from every candidate that this person may change.
 
     Args:
         db: The current transaction.
@@ -182,13 +200,27 @@ def delete_tag(db: Session, actor: Actor, tag_id: UUID) -> None:
 
     Raises:
         NotFoundError: If there is no such tag.
+        ForbiddenError: If it is only on candidates that others share for viewing.
     """
     actor.require(Permission.MANAGE_LISTS)
-    tag = db.get(Tag, tag_id)
+    tag = next((tag for tag in visible_tags(db, actor) if tag.id == tag_id), None)
     if tag is None:
         raise NotFoundError("That tag does not exist.")
-    used = set(db.scalars(select(CandidateTag.candidate_id).where(CandidateTag.tag_id == tag_id)))
-    changes = {"name": [tag.name, None], "candidates": [len(used), None]}
-    db.execute(delete(Tag).where(Tag.id == tag_id))
-    reindex(db, used)
+    name = tag.name
+    mine = select(Candidate.id).where(
+        or_(Candidate.owner_id == actor.user.id, Candidate.sharing == Sharing.EDIT)
+    )
+    changed = set(
+        db.scalars(
+            delete(CandidateTag)
+            .where(CandidateTag.tag_id == tag_id, CandidateTag.candidate_id.in_(mine))
+            .returning(CandidateTag.candidate_id)
+        )
+    )
+    if not changed:
+        raise ForbiddenError("This tag is only on profiles that others share for viewing.")
+    if not db.scalar(select(CandidateTag.tag_id).where(CandidateTag.tag_id == tag_id).limit(1)):
+        db.execute(delete(Tag).where(Tag.id == tag_id))
+    reindex(db, changed)
+    changes = {"name": [name, None], "candidates": [len(changed), None]}
     audit.record(db, actor, "deleted", "tag", entity_id=tag_id, changes=changes)
