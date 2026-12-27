@@ -34,6 +34,12 @@ from candidatus.services import ai
 from candidatus.text import normalize, normalize_contact
 
 _BULLET = re.compile(r"^(?:[•●▪■◦‣∙·*➢➤►✓\uf0b7\uf0a7]|[-\u2013\u2014](?=\s)|o(?=\s+[A-Z]))\s*")
+_SENTENCE_END = re.compile(r"[.!?][\"'\u2019\u201d)]*$")
+_JOB_DATES = re.compile(  # Such as "2012 - 2019" or "March 2019 to Present", ending the line.
+    r"\b(?:[A-Za-z]{3,9}\.?\s+|\d{1,2}/)?(?:19|20)\d\d\s*(?:[-\u2013\u2014]|to)\s*"
+    r"(?:(?:[A-Za-z]{3,9}\.?\s+|\d{1,2}/)?(?:19|20)\d\d|present|current|now|today)\W*$",
+    re.IGNORECASE,
+)
 _LONG_LINE = 0.6  # A line this full, compared with the longest, probably wraps to the next.
 _VERY_LONG_LINE = 0.85  # Needed when the next line starts with a capital, like a heading would.
 _SHORT_LINE = 40  # A line this short never wraps.
@@ -172,10 +178,24 @@ class Parsed:
     milliseconds: int
 
 
-def _wraps(previous: str, row: str, widest: int) -> bool:
-    """Say whether a line continues the bullet point above it."""
+def _wraps(previous: str, row: str, following: str, widest: int) -> bool:
+    """Say whether a line continues the bullet point above it.
+
+    Args:
+        previous: The line above.
+        row: The line in question.
+        following: The line below, or nothing.
+        widest: The length of the page's longest line.
+
+    Returns:
+        False if the line looks like a heading, such as the next job's.
+    """
     if _BULLET.fullmatch(previous):  # The bullet stood on a line of its own.
         return True
+    if not row[0].islower() and (
+        _SENTENCE_END.search(previous) or _JOB_DATES.search(row) or _JOB_DATES.match(following)
+    ):
+        return False
     full = _VERY_LONG_LINE if row[0].isupper() else _LONG_LINE
     return len(previous) > max(widest * full, _SHORT_LINE) and not row.isupper()
 
@@ -194,12 +214,12 @@ def split_lines(pages: Sequence[str]) -> list[Line]:
         rows = [row.strip() for row in page.split("\n") if row.strip()]
         widest = max(map(len, rows), default=0)
         previous = ""
-        for row in rows:
+        for row, following in zip(rows, [*rows[1:], ""], strict=True):
             marked = _BULLET.match(row)
             in_bullet = bool(result) and result[-1].text.startswith("- ")
             if marked:
                 result.append(Line(number, f"- {row[marked.end() :]}"))
-            elif in_bullet and _wraps(previous, row, widest):
+            elif in_bullet and _wraps(previous, row, following, widest):
                 result[-1] = Line(result[-1].page, f"{result[-1].text.rstrip()} {row}")
             else:
                 result.append(Line(number, row))

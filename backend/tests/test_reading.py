@@ -107,3 +107,68 @@ def test_wrapped_bullets_are_joined():
         "MedCo",
         "Page two",
     ]
+
+
+@pytest.mark.parametrize(
+    ("rows", "expected"),
+    [
+        # The bullet's sentence is over, so a heading or a date starts a new line.
+        (
+            [
+                "- Led a $40M refinancing and built a team of 25.",
+                "Sample Foods Corp. - Vice President, Finance",
+                "2010 - 2018",
+            ],
+            3,
+        ),
+        # Without a full stop, the dates give the heading away: on the next line, or on its own.
+        (
+            [
+                "- Led a $40M refinancing and built a team of 25",
+                "Sample Foods Corp. - Vice President, Finance",
+                "2010 \u2013 2018",
+            ],
+            3,
+        ),
+        (
+            [
+                "- Led a $40M refinancing and built a team of 25",
+                "Sample Foods Corp., Finance, Jan 2018 to Present",
+            ],
+            2,
+        ),
+        (
+            [
+                "- Led a $40M refinancing and built a team of 25",
+                "Sample Foods Corp. - Vice President, Finance",
+                "Jan 2010 - Mar 2018",
+            ],
+            3,
+        ),
+        # Real wraps are still joined, also after an abbreviation or before a year or a name.
+        (
+            [
+                "- Led the sale of the diagnostics division to Acme Inc.",
+                "and moved 40 people to the buyer",
+            ],
+            1,
+        ),
+        (
+            [
+                "- Led the sale of the whole diagnostics division in",
+                "2018 to a private equity buyer",
+            ],
+            1,
+        ),
+        (["- Led the sale of the whole diagnostics division to", "Borealis Devices"], 1),
+        (
+            [
+                "- Ran planning for every one of the divisions from",
+                "2010 - 2018 across North America",
+            ],
+            1,
+        ),
+    ],
+)
+def test_a_job_heading_is_not_joined_to_the_bullet_above(rows, expected):
+    assert len(split_lines(["\n".join(rows)])) == expected
