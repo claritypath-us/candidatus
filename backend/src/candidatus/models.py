@@ -88,8 +88,53 @@ class User(Base):
     # Google's permanent id for the account, known after the first sign-in.
     google_id: Mapped[str | None] = mapped_column(unique=True)
     default_sharing: Mapped[Sharing] = mapped_column(default=Sharing.PRIVATE)
+    # New candidates are shared with this group, if there is one, instead of with everyone.
+    default_group_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("groups.id", ondelete="SET NULL", use_alter=True)
+    )
+    # While this is off, everything the person owns is held for administrators.
     is_active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    groups: Mapped[list["Group"]] = relationship(secondary="group_members", viewonly=True)
+
+
+class Group(Base):
+    """People who share candidates with each other."""
+
+    __tablename__ = "groups"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    name: Mapped[str] = mapped_column(unique=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    members: Mapped[list[User]] = relationship(secondary="group_members", order_by=User.name)
+
+
+class GroupMember(Base):
+    """Someone in a group."""
+
+    __tablename__ = "group_members"
+
+    group_id: Mapped[UUID] = mapped_column(
+        ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+
+
+class CandidateShare(Base):
+    """A group that may open a candidate. ``access`` is never private."""
+
+    __tablename__ = "candidate_shares"
+
+    candidate_id: Mapped[UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), primary_key=True
+    )
+    group_id: Mapped[UUID] = mapped_column(
+        ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    access: Mapped[Sharing]
+    group: Mapped[Group] = relationship()
 
 
 class LoginSession(Base):
@@ -219,6 +264,7 @@ class Candidate(Base):
     profile_summary: Mapped[str | None]
     source: Mapped[str | None]
     owner_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    # What everyone who can sign in may do. Groups are in ``shares``.
     sharing: Mapped[Sharing] = mapped_column(default=Sharing.PRIVATE)
     created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -233,6 +279,9 @@ class Candidate(Base):
 
     owner: Mapped[User] = relationship(foreign_keys=[owner_id])
     creator: Mapped[User | None] = relationship(foreign_keys=[created_by])
+    shares: Mapped[list[CandidateShare]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True
+    )
     contacts: Mapped[list["Contact"]] = relationship(
         order_by="Contact.position", cascade="all, delete-orphan", passive_deletes=True
     )

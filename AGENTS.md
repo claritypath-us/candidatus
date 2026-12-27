@@ -7,7 +7,8 @@ Progress: `STATUS.md`; update it with every milestone.
 ## Exceptions to the defaults
 
 - Svelte, not React (matches TAXFLOW and DOWHEN).
-- Docker, not GitHub Pages: it needs a server and a database. `base` is still `/candidatus/`.
+- GitHub Pages holds only the pages. The API needs a server: Docker here, Modal when hosted
+  (`deploy/modal_app.py`, `docs/DEPLOYMENT.md`). Browsers must see both on one address.
 
 ## Rules for changes
 
@@ -25,7 +26,9 @@ Progress: `STATUS.md`; update it with every milestone.
   claritypath.us.
 - Candidates are private to their owner unless shared, for administrators too. Every query that lists,
   counts or matches candidates needs `actor.sees()`; single records go through `actor.allow`. Never hint
-  that a private record exists.
+  that a private record exists; counts, such as those on tags, include only what the person may open.
+- What people without access own is "held": only administrators may open it. This is worked out from
+  `users.is_active` in `access.py`, never stored. Ordinary lists use `sees(held=False)`.
 - Restricted notes must stay hidden from roles without `restricted_notes` in every path: lists,
   history, search, dashboard, export, and later AI prompts.
 - Check permissions in services or endpoints with `actor.require`, never only in the page.

@@ -29,6 +29,7 @@ def _describe(user: User) -> schemas.Me:
         role=user.role,
         permissions=sorted(PERMISSIONS[user.role]),
         default_sharing=user.default_sharing,
+        default_group_id=user.default_group_id,
     )
 
 

@@ -100,16 +100,16 @@ export const role: Labels<'Role'> = {
 };
 
 export const roleHint: Labels<'Role'> = {
-  admin: 'Everything a recruiter does, plus people and AI settings. Cannot open private candidates of others.',
+  admin: 'Everything a recruiter does, plus people, groups, the holding area and AI settings. Cannot open private candidates of others.',
   recruiter: 'Own and shared candidates, restricted notes, archive, export and lists.',
   researcher: 'Adds and edits own and shared candidates. Cannot see restricted notes or export.',
   read_only: 'Looks at shared candidates only. Cannot see restricted notes or export.',
 };
 
-export const sharing: Labels<'Sharing'> = {
-  private: 'Only me',
-  view: 'Everyone here can look',
-  edit: 'Everyone here can look and edit',
+export const access: Labels<'Sharing'> = {
+  private: 'Cannot open it',
+  view: 'Can look',
+  edit: 'Can look and edit',
 };
 
 export const progress: Labels<'DocumentStatus'> = {

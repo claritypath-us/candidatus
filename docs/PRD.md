@@ -12,7 +12,7 @@ differs on purpose.
 | Full start and end dates | `YYYY` or `YYYY-MM` | Resumes rarely say more; a made-up day would be false precision. |
 | Separate skill, industry and function tables | One `terms` list and `candidate_terms` | Same behaviour, one screen to manage them. |
 | Email and password | Google sign-in for invited addresses; links from the command line as a fallback | Owner's decision; no passwords to keep. |
-| Everyone sees every candidate | Private to the owner until shared | Owner's decision. |
+| Everyone sees every candidate | Private to the owner until shared with a group or everyone; a leaver's go to a holding area for administrators | Owner's decision. |
 | Redis job queue | The `documents` table is the queue | Nothing extra to run, and it moves to Modal or Supabase. |
 | Files in a storage folder or S3 | In PostgreSQL (`document_files`) | One backup holds everything, and erasing a person erases their files. Revisit above about 10,000 resumes. |
 | PyMuPDF, OCRmyPDF | PDFium, Tesseract | PyMuPDF's AGPL licence; no system packages needed. |

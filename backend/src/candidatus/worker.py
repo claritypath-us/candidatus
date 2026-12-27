@@ -28,6 +28,7 @@ _PAUSE = 1.0
 _PAUSE_WHEN_SPARE = 5.0
 _PAUSE_AFTER_ERROR = 15.0
 _PAUSE_WITHOUT_AI = 60.0
+_PATIENCE = 600.0  # For preparing profiles, which fails for as long as the provider is down.
 _IN_PROGRESS = (DocumentStatus.READING, DocumentStatus.PARSING)
 _CRASHED = "Reading this file stopped the reader several times. You can still fill it in by hand."
 
@@ -207,9 +208,16 @@ def running() -> Iterator[None]:
     Yields:
         Nothing; the worker runs beside the app.
     """
-    if not get_settings().resumes.worker:
+    if get_settings().resumes.worker:
+        with _reading():
+            yield
+    else:
         yield
-        return
+
+
+@contextmanager
+def _reading() -> Iterator[None]:
+    """Run the threads that read resumes and prepare profiles for search."""
     stop, ready = threading.Event(), threading.Event()
     most = max(provider.parallel for provider in get_ai_settings().providers.values())
     for place in range(most):
@@ -222,3 +230,41 @@ def running() -> Iterator[None]:
     finally:
         # A resume that is halfway goes back in line when the app starts again.
         stop.set()
+
+
+def _unread() -> bool:
+    """Say whether resumes or spreadsheet rows are waiting, or were left halfway."""
+    paused = select(ImportBatch.id).where(ImportBatch.state == ImportState.PAUSED)
+    resumes = select(Document.id).where(
+        Document.status.in_((DocumentStatus.QUEUED, *_IN_PROGRESS)),
+        or_(Document.import_id.is_(None), Document.import_id.not_in(paused)),
+    )
+    with Session(get_engine()) as db:
+        return db.scalar(resumes.limit(1)) is not None or imports.rows_waiting(db)
+
+
+def waiting() -> bool:
+    """Say whether there is anything to do in the background.
+
+    Returns:
+        True if :func:`drain` would find work.
+    """
+    return _unread() or meaning.waiting()
+
+
+def drain(limit: float) -> None:
+    """Read everything that is waiting, then stop. Only one process may do this at a time.
+
+    Args:
+        limit: Stop after this many seconds, even if there is more.
+    """
+    end = time.monotonic() + limit
+    patience = time.monotonic() + _PATIENCE
+    with _reading():
+        while time.monotonic() < end:
+            if _unread():
+                patience = time.monotonic() + _PATIENCE
+            elif time.monotonic() > patience or not meaning.waiting():
+                return
+            time.sleep(_PAUSE)
+    log.warning("stopped reading after %.0fs with more to do", limit)

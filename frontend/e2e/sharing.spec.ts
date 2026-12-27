@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import { expect, test, type Page } from '@playwright/test';
-import { adminLink, fits, join, shot } from './helpers';
+import { adminLink, fits, join, shot, signInLink } from './helpers';
 
 /** What the AI answers to the question in this test. */
 const ANSWER = {
@@ -78,10 +78,10 @@ test('people sign in with Google, share candidates and find them', async ({ page
   await add(sam, 'Nora', 'Quill Labs', 'Took a biotech company public in 2019.');
   await page.goto('#/candidates?q=quill');
   await expect(page.getByText('Nobody matches.')).toBeVisible();
-  await sam.getByLabel('Who can open this').selectOption('view');
+  await sam.getByRole('combobox', { name: 'Everyone here', exact: true }).selectOption('view');
   await shot(sam, '31-share');
   await sam.getByRole('dialog').getByRole('button', { name: 'Share' }).click();
-  await expect(sam.getByLabel('Who can open this')).toHaveValue('view');
+  await expect(sam.getByRole('combobox', { name: 'Everyone here', exact: true })).toHaveValue('view');
   await page.reload();
   await page.getByRole('link', { name: 'Nora Quill' }).click();
   await expect(page.getByRole('heading', { name: 'Nora Quill' })).toBeVisible();
@@ -89,7 +89,7 @@ test('people sign in with Google, share candidates and find them', async ({ page
   await expect(page.getByRole('link', { name: 'Edit profile' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Archive', exact: true })).toHaveCount(0);
   await shot(page, '32-view-only');
-  await sam.getByLabel('Who can open this').selectOption('edit');
+  await sam.getByRole('combobox', { name: 'Everyone here', exact: true }).selectOption('edit');
   await expect(sam.getByText('look at and edit this profile now')).toBeVisible();
   await page.reload();
   await expect(page.getByRole('link', { name: 'Edit profile' })).toBeVisible();
@@ -110,7 +110,7 @@ test('people sign in with Google, share candidates and find them', async ({ page
   await sam.getByLabel('Who can open them').selectOption('view');
   await expect(sam.getByText('Saved.')).toBeVisible();
   await add(sam, 'Ned', 'Quill Laboratories', 'Runs a plant.');
-  await expect(sam.getByLabel('Who can open this')).toHaveValue('view');
+  await expect(sam.getByRole('combobox', { name: 'Everyone here', exact: true })).toHaveValue('view');
   await page.goto('#/candidates?q=zebra');
   await page.reload();
   await page.getByRole('button', { name: 'Quills 1 new' }).click();
@@ -159,16 +159,139 @@ test('people sign in with Google, share candidates and find them', async ({ page
   await page.goto('#/candidates?employer=Quill+Labs');
   await expect(page.getByText('2 candidates')).toBeVisible();
 
-  // Someone leaves: access goes off, then their candidates get a new owner.
+  await sam.close();
+  expect(problems).toEqual([]);
+});
+
+test('groups share a pool, recruiters give candidates away, and leavers leave theirs to administrators', async ({ page, browser }) => {
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  await join(page, adminLink('groups@example.com', 'Gina Group'));
   await page.goto('#/settings');
-  await page.getByRole('listitem').filter({ hasText: 'Sam Sharer' }).getByRole('button', { name: 'Turn access off' }).click();
-  await page.getByRole('button', { name: 'Hand over candidates' }).click();
-  await page.getByLabel('New owner').selectOption({ label: 'Ada Admin' });
-  await page.getByRole('button', { name: 'Hand over', exact: true }).click();
-  await expect(page.getByText('Handed over.')).toBeVisible();
+  for (const [name, email] of [['Rita Recruiter', 'rita@example.com'], ['Paul Pool', 'paul@example.com']] as const) {
+    await page.getByRole('button', { name: 'Invite someone' }).click();
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    await page.getByLabel('Gmail or Google Workspace address').fill(email);
+    await page.getByRole('button', { name: 'Invite', exact: true }).click();
+    await expect(page.getByText(`${email}, has not used Google`)).toBeVisible();
+  }
+
+  // An administrator makes a group and says who is in it.
+  await page.getByRole('button', { name: 'New group' }).click();
+  await page.getByLabel('Name of the group').fill('Common pool');
+  await page.getByLabel('Rita Recruiter', { exact: true }).check();
+  await page.getByLabel('Paul Pool', { exact: true }).check();
+  await shot(page, '40-group');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Paul Pool, Rita Recruiter')).toBeVisible();
+
+  const [rita, paul] = [await (await browser.newContext()).newPage(), await (await browser.newContext()).newPage()];
+  for (const one of [rita, paul]) one.on('pageerror', (error) => problems.push(error.message));
+  await join(rita, signInLink('rita@example.com'));
+  await join(paul, signInLink('paul@example.com'));
+
+  // Only members of the group see what is in the pool.
+  await add(rita, 'Olga', 'Pool One', 'Built plants.');
+  await rita.getByRole('combobox', { name: 'Common pool' }).selectOption('view');
+  await expect(rita.getByText('Common pool can look at this profile now.')).toBeVisible();
+  await shot(rita, '41-share-with-group');
+  await add(rita, 'Omar', 'Pool Two', 'Sold plants.');
+  await paul.goto('#/candidates');
+  await paul.getByLabel('Whose candidates').selectOption({ label: 'In Common pool' });
+  await expect(paul.getByRole('link', { name: 'Olga Quill' })).toBeVisible();
+  await expect(paul.getByText('1 candidate', { exact: true })).toBeVisible();
+  await page.goto('#/candidates?q=olga');
+  await expect(page.getByText('Nobody matches.')).toBeVisible();
+
+  // Several at once: into the pool, then to a colleague.
+  await rita.goto('#/candidates?q=pool');
+  await rita.getByRole('button', { name: 'Select', exact: true }).click();
+  await rita.getByLabel('Select Omar Quill').check();
+  await expect(rita.getByText('1 selected.')).toBeVisible();
+  await rita.getByRole('button', { name: 'Share…' }).click();
+  await rita.getByRole('combobox', { name: 'With', exact: true }).selectOption({ label: 'Common pool' });
+  await rita.getByRole('dialog').getByRole('button', { name: 'Share', exact: true }).click();
+  await expect(rita.getByText('Changed who can open 1 candidate.')).toBeVisible();
+  await paul.reload();
+  await expect(paul.getByText('2 candidates')).toBeVisible();
+  // Tags: any number, with how many candidates already have each.
+  await rita.getByRole('button', { name: 'Select', exact: true }).click();
+  await rita.getByLabel('All 2 in this search').check();
+  await rita.getByRole('button', { name: 'Tag…' }).click();
+  await rita.getByRole('combobox', { name: 'Tags' }).fill('python, plants, ohio');
+  await rita.getByRole('button', { name: 'Add these tags' }).click();
+  await expect(rita.getByText('Changed the tags of 2 candidates.')).toBeVisible();
+  await add(rita, 'Otto', 'Elsewhere', 'Private.');
+  await rita.getByRole('button', { name: 'Add tags' }).click();
+  await rita.getByRole('combobox', { name: 'Tags' }).fill('py');
+  await expect(rita.getByRole('option', { name: 'python (2)' })).toBeVisible();
+  await shot(rita, '47-tags');
+  await rita.getByRole('option', { name: 'python (2)' }).click();
+  await expect(rita.getByRole('dialog').getByRole('listitem').filter({ hasText: 'python (2)' })).toBeVisible();
+  await rita.getByRole('combobox', { name: 'Tags' }).fill('chemistry');
+  await rita.keyboard.press('Enter');
+  await rita.getByRole('button', { name: 'Save tags' }).click();
+  await expect(rita.getByRole('link', { name: '#chemistry' })).toBeVisible();
+  await rita.goto('#/candidates');
+  await rita.getByRole('button', { name: /^Filters/ }).click();
+  await rita.getByRole('combobox', { name: 'Tags (all of these)' }).fill('py');
+  await rita.keyboard.press('ArrowDown');
+  await expect(rita.getByRole('option', { name: 'python (3)' })).toHaveAttribute('aria-selected', 'true');
+  await rita.keyboard.press('Enter');
+  await expect(rita.getByText('3 candidates')).toBeVisible();
+  await rita.goto('#/candidates?q=pool');
+  await rita.getByRole('button', { name: 'Select', exact: true }).click();
+  await rita.getByLabel('All 2 in this search').check();
+  await shot(rita, '42-select');
+  await rita.setViewportSize({ width: 375, height: 800 });
+  await fits(rita);
+  await shot(rita, '43-phone-select');
+  await rita.getByRole('button', { name: 'Give to…' }).click();
+  await rita.getByLabel('New owner').selectOption({ label: 'Paul Pool' });
+  await rita.getByRole('button', { name: 'Give', exact: true }).click();
+  await expect(rita.getByText('Paul Pool owns 2 candidates more now.')).toBeVisible();
+  await expect(rita.getByText('Shared by Paul Pool')).toHaveCount(2);
+
+  // Paul leaves. The pool loses his candidates, and only the administrator can open them.
+  await page.goto('#/settings');
+  await page.getByRole('listitem').filter({ hasText: 'paul@example.com' }).getByRole('button', { name: 'Turn access off' }).click();
+  await shot(page, '44-turn-off');
+  await page.getByRole('dialog').getByRole('button', { name: 'Turn access off' }).click();
+  await expect(page.getByText('Paul Pool can no longer sign in.')).toBeVisible();
+  await paul.reload();
+  await expect(paul.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await rita.goto('#/candidates?q=quill');
+  await rita.reload();
+  await expect(rita.getByRole('link', { name: 'Otto Quill' })).toBeVisible();
+  await expect(rita.getByRole('link', { name: 'Olga Quill' })).toHaveCount(0);
+  await rita.goto('#/holding');
+  await expect(rita.getByRole('alert')).toBeVisible();
+  await page.getByRole('link', { name: 'holding area' }).click();
+  const left = page.getByRole('region', { name: 'Left by Paul Pool' });
+  await expect(left).toContainText('2 candidates');
+  await shot(page, '45-holding');
+
+  // One goes back to Rita, and the rest to the administrator.
+  await left.getByRole('link', { name: 'Look through candidates' }).click();
+  await page.getByRole('link', { name: 'Olga Quill' }).click();
+  await expect(page.getByText('In the holding area')).toBeVisible();
+  await shot(page, '46-held-profile');
+  await page.goBack();
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await page.getByLabel('Select Olga Quill').check();
+  await page.getByRole('button', { name: 'Give to…' }).click();
+  await page.getByLabel('New owner').selectOption({ label: 'Rita Recruiter' });
+  await page.getByRole('button', { name: 'Give', exact: true }).click();
+  await expect(page.getByText('Rita Recruiter owns 1 candidate more now.')).toBeVisible();
+  await rita.goto('#/candidates?q=olga');
+  await expect(rita.getByRole('link', { name: 'Olga Quill' })).toBeVisible();
+  await page.goto('#/holding');
+  await left.getByRole('button', { name: 'Give everything to…' }).click();
+  await page.getByLabel('New owner').selectOption({ label: 'Gina Group (you)' });
+  await page.getByRole('button', { name: 'Give', exact: true }).click();
+  await expect(page.getByText('Gina Group has everything Paul Pool left.')).toBeVisible();
+  await expect(left).toHaveCount(0);
   await page.goto('#/candidates?scope=mine');
-  await expect(page.getByRole('link', { name: 'Ned Quill' })).toBeVisible();
-  await sam.reload();
-  await expect(sam.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Omar Quill' })).toBeVisible();
   expect(problems).toEqual([]);
 });

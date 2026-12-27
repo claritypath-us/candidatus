@@ -14,7 +14,8 @@ One milestone at a time; each is reviewed before the next starts.
 | 7 | Dossier PDF, search report, full candidate export, restore drill, polish | |
 
 Also done on 2026-12-26, asked for by the owner: Google sign-in instead of passwords, and private
-candidates that their owner can share to look at or to edit.
+candidates that their owner can share to look at or to edit; groups, transfers, the holding area for
+people who leave, and tags with counts.
 
 ## Asked for by the owner, not started
 

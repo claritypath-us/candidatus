@@ -24,12 +24,13 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import InstrumentedAttribute, Session, joinedload, selectinload
 
-from candidatus.access import Actor, Permission
+from candidatus.access import Actor, Permission, is_held
 from candidatus.config import get_settings
-from candidatus.enums import InteractionType, OrganizationKind, TermKind
+from candidatus.enums import InteractionType, OrganizationKind, Sharing, TermKind
 from candidatus.models import (
     Candidate,
     CandidateSearch,
+    CandidateShare,
     CandidateTag,
     CandidateTerm,
     Education,
@@ -245,9 +246,11 @@ def build(db: Session, actor: Actor, filters: CandidateFilters) -> Select[Candid
     Returns:
         A sorted query for candidates.
     """
+    if filters.scope == "held":
+        actor.require(Permission.MANAGE_USERS)
     conditions = [
         Candidate.merged_into_id.is_(None),
-        actor.sees(),
+        actor.sees(held=False) if filters.scope != "held" else is_held(),
         *_text_conditions(filters),
         *_date_conditions(filters),
         *_term_conditions(db, filters.term),
@@ -260,7 +263,13 @@ def build(db: Session, actor: Actor, filters: CandidateFilters) -> Select[Candid
         conditions.append(Candidate.relationship_status.in_(filters.status))
     if filters.owner:
         conditions.append(Candidate.owner_id == filters.owner)
-    if filters.scope:
+    if filters.group:
+        members = filters.group in actor.groups  # Others cannot tell what a group holds.
+        in_group = exists().where(
+            CandidateShare.candidate_id == Candidate.id, CandidateShare.group_id == filters.group
+        )
+        conditions.append(in_group if members else false())
+    if filters.scope in {"mine", "shared"}:
         mine = Candidate.owner_id == actor.user.id
         conditions.append(mine if filters.scope == "mine" else ~mine)
     if filters.board:
@@ -311,7 +320,11 @@ def page(db: Session, actor: Actor, filters: PagedFilters) -> CandidatePage:
     total = db.scalar(select(func.count()).select_from(query.order_by(None).subquery())) or 0
     rows = db.execute(
         query.add_columns(last_contact())
-        .options(selectinload(Candidate.tags), joinedload(Candidate.owner))
+        .options(
+            selectinload(Candidate.tags),
+            joinedload(Candidate.owner),
+            selectinload(Candidate.shares),
+        )
         .offset((filters.page - 1) * size)
         .limit(size)
     ).all()
@@ -344,7 +357,7 @@ def _row(
         created_at=person.created_at,
         archived_at=person.archived_at,
         owner=person.owner.name,
-        sharing=person.sharing,
         is_mine=actor.owns(person),
+        is_shared=person.sharing != Sharing.PRIVATE or bool(person.shares),
         evidence=reasons.get(person.id, []),
     )

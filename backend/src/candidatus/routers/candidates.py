@@ -20,6 +20,7 @@ from candidatus.services import (
     notes,
     search,
     sharing,
+    tagging,
 )
 
 router = APIRouter(tags=["Candidates"])
@@ -49,6 +50,25 @@ def list_candidates(
 def create_candidate(db: Db, actor: Me, data: schemas.CandidateCreate) -> schemas.CandidateOut:
     """Add a candidate."""
     return candidates.profile(db, actor, candidates.create(db, actor, data))
+
+
+@router.post("/candidates/transfer")
+def transfer_candidates(db: Db, actor: Me, data: schemas.TransferIn) -> schemas.Changed:
+    """Give many of your candidates, or many in the holding area, to someone else."""
+    return schemas.Changed(candidates=sharing.transfer(db, actor, data, data.owner_id))
+
+
+@router.post("/candidates/share")
+def share_candidates(db: Db, actor: Me, data: schemas.ShareManyIn) -> schemas.Changed:
+    """Share many of your candidates with a group or everyone, or stop that."""
+    return schemas.Changed(candidates=sharing.share(db, actor, data, data))
+
+
+@router.post("/candidates/tags")
+def tag_candidates(db: Db, actor: Me, data: schemas.TagManyIn) -> schemas.Changed:
+    """Put tags on many of your candidates, or take them off."""
+    changed = tagging.tag(db, actor, data, data.tags, remove=data.remove)
+    return schemas.Changed(candidates=changed)
 
 
 def _chunks(file: IO[bytes]) -> Iterator[bytes]:
@@ -97,15 +117,16 @@ def erase_candidate(db: Db, actor: Me, candidate_id: UUID) -> None:
 def share_candidate(
     db: Db, actor: Me, candidate_id: UUID, data: schemas.SharingIn
 ) -> schemas.CandidateOut:
-    """Let everyone who can sign in see or edit a candidate, or make it private. Owner only."""
-    sharing.share(db, actor, candidate_id, data.sharing)
+    """Let a group or everyone see or edit a candidate, or stop that. Owner only."""
+    sharing.share(db, actor, schemas.Selection(candidate_ids=[candidate_id]), data)
     return candidates.profile(db, actor, candidate_id)
 
 
 @router.put("/candidates/{candidate_id}/owner", status_code=204)
 def give_candidate(db: Db, actor: Me, candidate_id: UUID, data: schemas.OwnerIn) -> None:
-    """Make someone else the owner. You can no longer open the candidate if it is private."""
-    sharing.give(db, actor, candidate_id, data.owner_id)
+    """Make someone else the owner. You can open it afterwards only if it is shared with you."""
+    chosen = schemas.Selection(candidate_ids=[candidate_id])
+    sharing.transfer(db, actor, chosen, data.owner_id)
 
 
 @router.post("/candidates/{candidate_id}/archive")

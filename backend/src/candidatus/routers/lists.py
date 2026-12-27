@@ -33,9 +33,9 @@ def update_term(db: Db, actor: Me, term_id: UUID, data: schemas.TermUpdate) -> s
 
 
 @router.get("/tags")
-def list_tags(db: Db, actor: Me) -> list[schemas.TagOut]:
-    """List the tags on candidates that you may open."""
-    return [schemas.TagOut.model_validate(tag) for tag in terms.visible_tags(db, actor)]
+def list_tags(db: Db, actor: Me) -> list[schemas.TagCount]:
+    """List the tags on candidates that you may open, and how many of them have each."""
+    return terms.visible_tags(db, actor)
 
 
 @router.delete("/tags/{tag_id}", status_code=204)

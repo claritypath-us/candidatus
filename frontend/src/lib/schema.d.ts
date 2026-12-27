@@ -212,6 +212,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/candidatus/api/v1/holding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Holding
+         * @description What people whose access is off still own. Administrators only.
+         */
+        get: operations["get_holding_candidatus_api_v1_holding_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Groups
+         * @description Your groups and who is in them; every group for administrators.
+         */
+        get: operations["list_groups_candidatus_api_v1_groups_get"];
+        put?: never;
+        /**
+         * Create Group
+         * @description Create a group. Administrators only.
+         */
+        post: operations["create_group_candidatus_api_v1_groups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/groups/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Group
+         * @description Replace the name and members of a group. Administrators only.
+         */
+        put: operations["update_group_candidatus_api_v1_groups__group_id__put"];
+        post?: never;
+        /**
+         * Remove Group
+         * @description Delete a group. Candidates stay with their owners. Administrators only.
+         */
+        delete: operations["remove_group_candidatus_api_v1_groups__group_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/candidatus/api/v1/terms": {
         parameters: {
             query?: never;
@@ -265,7 +333,7 @@ export interface paths {
         };
         /**
          * List Tags
-         * @description List the tags on candidates that you may open.
+         * @description List the tags on candidates that you may open, and how many of them have each.
          */
         get: operations["list_tags_candidatus_api_v1_tags_get"];
         put?: never;
@@ -340,6 +408,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/candidatus/api/v1/candidates/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transfer Candidates
+         * @description Give many of your candidates, or many in the holding area, to someone else.
+         */
+        post: operations["transfer_candidates_candidatus_api_v1_candidates_transfer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/candidates/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Share Candidates
+         * @description Share many of your candidates with a group or everyone, or stop that.
+         */
+        post: operations["share_candidates_candidatus_api_v1_candidates_share_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/candidates/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tag Candidates
+         * @description Put tags on many of your candidates, or take them off.
+         */
+        post: operations["tag_candidates_candidatus_api_v1_candidates_tags_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/candidatus/api/v1/reports/search-results": {
         parameters: {
             query?: never;
@@ -398,7 +526,7 @@ export interface paths {
         get?: never;
         /**
          * Share Candidate
-         * @description Let everyone who can sign in see or edit a candidate, or make it private. Owner only.
+         * @description Let a group or everyone see or edit a candidate, or stop that. Owner only.
          */
         put: operations["share_candidate_candidatus_api_v1_candidates__candidate_id__sharing_put"];
         post?: never;
@@ -418,7 +546,7 @@ export interface paths {
         get?: never;
         /**
          * Give Candidate
-         * @description Make someone else the owner. You can no longer open the candidate if it is private.
+         * @description Make someone else the owner. You can open it afterwards only if it is shared with you.
          */
         put: operations["give_candidate_candidatus_api_v1_candidates__candidate_id__owner_put"];
         post?: never;
@@ -1649,10 +1777,15 @@ export interface components {
             /** Owner */
             owner?: string | null;
             /**
-             * Scope
-             * @description Only your own, or only those that others share.
+             * Group
+             * @description Shared with this group of yours.
              */
-            scope?: ("mine" | "shared") | null;
+            group?: string | null;
+            /**
+             * Scope
+             * @description Only your own, only those that others share, or only the holding area.
+             */
+            scope?: ("mine" | "shared" | "held") | null;
             /** Min Years */
             min_years?: number | null;
             /**
@@ -1730,9 +1863,20 @@ export interface components {
             source: string | null;
             owner: components["schemas"]["Person"];
             creator: components["schemas"]["Person"] | null;
+            /** @description What everyone who can sign in may do. */
             sharing: components["schemas"]["Sharing"];
+            /**
+             * Shares
+             * @description Groups it is shared with. Empty unless yours.
+             */
+            shares: components["schemas"]["ShareOut"][];
             /** Is Mine */
             is_mine: boolean;
+            /**
+             * Is Held
+             * @description The owner has left, so only administrators can open it.
+             */
+            is_held: boolean;
             /**
              * Can Edit
              * @description Whether you may change this profile.
@@ -1816,9 +1960,13 @@ export interface components {
             archived_at: string | null;
             /** Owner */
             owner: string;
-            sharing: components["schemas"]["Sharing"];
             /** Is Mine */
             is_mine: boolean;
+            /**
+             * Is Shared
+             * @description Whether anyone but the owner can open it.
+             */
+            is_shared: boolean;
             /** Evidence */
             evidence: components["schemas"]["Evidence"][];
         };
@@ -1915,6 +2063,14 @@ export interface components {
             changes: {
                 [key: string]: unknown[];
             };
+        };
+        /**
+         * Changed
+         * @description The result of changing many candidates.
+         */
+        Changed: {
+            /** Candidates */
+            candidates: number;
         };
         /**
          * ContactIn
@@ -2289,10 +2445,15 @@ export interface components {
             /** Owner */
             owner?: string | null;
             /**
-             * Scope
-             * @description Only your own, or only those that others share.
+             * Group
+             * @description Shared with this group of yours.
              */
-            scope?: ("mine" | "shared") | null;
+            group?: string | null;
+            /**
+             * Scope
+             * @description Only your own, only those that others share, or only the holding area.
+             */
+            scope?: ("mine" | "shared" | "held") | null;
             /** Min Years */
             min_years?: number | null;
             /**
@@ -2348,12 +2509,48 @@ export interface components {
             refused: number;
         };
         /**
-         * HandedOver
-         * @description How many candidates changed owner.
+         * GroupIn
+         * @description A group and everyone in it.
          */
-        HandedOver: {
+        GroupIn: {
+            /** Name */
+            name: string;
+            /**
+             * Member Ids
+             * @default []
+             */
+            member_ids: string[];
+        };
+        /**
+         * GroupOut
+         * @description A group, as its members and administrators see it.
+         */
+        GroupOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Members */
+            members: components["schemas"]["Person"][];
+        };
+        /**
+         * Held
+         * @description What someone who has left still owns.
+         */
+        Held: {
+            owner: components["schemas"]["Person"];
             /** Candidates */
             candidates: number;
+            /** Imports */
+            imports: number;
+            /**
+             * Documents
+             * @description Resumes nobody has checked yet.
+             */
+            documents: components["schemas"]["DocumentOut"][];
         };
         /**
          * History
@@ -2613,6 +2810,11 @@ export interface components {
             permissions: components["schemas"]["Permission"][];
             /** @description How candidates you add are shared at first. */
             default_sharing: components["schemas"]["Sharing"];
+            /**
+             * Default Group Id
+             * @description With which group; with everyone if null.
+             */
+            default_group_id: string | null;
         };
         /**
          * MeUpdate
@@ -2620,6 +2822,8 @@ export interface components {
          */
         MeUpdate: {
             default_sharing: components["schemas"]["Sharing"];
+            /** Default Group Id */
+            default_group_id?: string | null;
         };
         /**
          * MeaningStatus
@@ -3132,6 +3336,38 @@ export interface components {
             new: number | null;
         };
         /**
+         * ShareManyIn
+         * @description Candidates to share, or to stop sharing.
+         */
+        ShareManyIn: {
+            sharing: components["schemas"]["Sharing"];
+            /**
+             * Group Id
+             * @description Everyone, if left out.
+             */
+            group_id?: string | null;
+            /**
+             * Candidate Ids
+             * @default []
+             */
+            candidate_ids: string[];
+            filters?: components["schemas"]["CandidateFilters"] | null;
+        };
+        /**
+         * ShareOut
+         * @description A group that may open a candidate.
+         */
+        ShareOut: {
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /** Name */
+            name: string;
+            access: components["schemas"]["Sharing"];
+        };
+        /**
          * Sharing
          * @description Who besides the owner can open a candidate.
          * @enum {string}
@@ -3139,10 +3375,15 @@ export interface components {
         Sharing: "private" | "view" | "edit";
         /**
          * SharingIn
-         * @description Who besides the owner may open a candidate.
+         * @description What a group, or everyone who can sign in, may do with a candidate.
          */
         SharingIn: {
             sharing: components["schemas"]["Sharing"];
+            /**
+             * Group Id
+             * @description Everyone, if left out.
+             */
+            group_id?: string | null;
         };
         /**
          * SignInOptions
@@ -3179,6 +3420,43 @@ export interface components {
             page: number;
             /** Text */
             text: string;
+        };
+        /**
+         * TagCount
+         * @description A tag and how often it is used.
+         */
+        TagCount: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Candidates
+             * @description Candidates with this tag that you may open.
+             */
+            candidates: number;
+        };
+        /**
+         * TagManyIn
+         * @description Tags to put on candidates, or to take off.
+         */
+        TagManyIn: {
+            /**
+             * Candidate Ids
+             * @default []
+             */
+            candidate_ids: string[];
+            filters?: components["schemas"]["CandidateFilters"] | null;
+            /** Tags */
+            tags: string[];
+            /**
+             * Remove
+             * @default false
+             */
+            remove: boolean;
         };
         /**
          * TagOut
@@ -3244,6 +3522,23 @@ export interface components {
          * @enum {string}
          */
         TextMethod: "embedded" | "ocr" | "mixed";
+        /**
+         * TransferIn
+         * @description Candidates to give to someone.
+         */
+        TransferIn: {
+            /**
+             * Candidate Ids
+             * @default []
+             */
+            candidate_ids: string[];
+            filters?: components["schemas"]["CandidateFilters"] | null;
+            /**
+             * Owner Id
+             * Format: uuid
+             */
+            owner_id: string;
+        };
         /**
          * TwoOrganizations
          * @description Two companies, or two schools.
@@ -3722,8 +4017,163 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HandedOver"];
+                    "application/json": components["schemas"]["Changed"];
                 };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_holding_candidatus_api_v1_holding_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Held"][];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_groups_candidatus_api_v1_groups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupOut"][];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_group_candidatus_api_v1_groups_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_group_candidatus_api_v1_groups__group_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_group_candidatus_api_v1_groups__group_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description What went wrong */
             "4XX": {
@@ -3848,7 +4298,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TagOut"][];
+                    "application/json": components["schemas"]["TagCount"][];
                 };
             };
             /** @description What went wrong */
@@ -3939,8 +4389,10 @@ export interface operations {
                 /** @description Every chosen tag. */
                 tag?: string[];
                 owner?: string | null;
-                /** @description Only your own, or only those that others share. */
-                scope?: ("mine" | "shared") | null;
+                /** @description Shared with this group of yours. */
+                group?: string | null;
+                /** @description Only your own, only those that others share, or only the holding area. */
+                scope?: ("mine" | "shared" | "held") | null;
                 min_years?: number | null;
                 board?: boolean;
                 ma?: boolean;
@@ -4000,6 +4452,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CandidateOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    transfer_candidates_candidatus_api_v1_candidates_transfer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Changed"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    share_candidates_candidatus_api_v1_candidates_share_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareManyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Changed"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    tag_candidates_candidatus_api_v1_candidates_tags_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagManyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Changed"];
                 };
             };
             /** @description What went wrong */

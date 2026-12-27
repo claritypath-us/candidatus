@@ -1,14 +1,15 @@
 # Status
 
-**Milestones 0 to 5 are done, with Google sign-in and sharing; milestone 6 (search assignments) is next.**
+**Milestones 0 to 5 are done, with Google sign-in, sharing, groups and a holding area. Next: hosting on
+GitHub Pages, Modal and Neon (ready, not deployed), then milestone 6 (search assignments).**
 
 Checked on 2026-12-26; commands are in `docs/TESTING.md`.
 
 | Check | Result |
 |---|---|
-| Back-end tests | 233 passed |
-| Front-end unit tests | 13 passed |
-| Browser tests: first sign-in to erasing; resume to profile; ZIP, spreadsheet and merging; Google, sharing and search | 4 passed |
+| Back-end tests | 247 passed |
+| Front-end unit tests | 16 passed |
+| Browser tests: first sign-in to erasing; resume to profile; ZIP, spreadsheet and merging; Google, sharing and search; groups, tags, transfers and leavers | 5 passed |
 | Lint, types, migration check, image build | Clean |
 
 ## Not built yet
@@ -31,4 +32,5 @@ Milestones 6 and 7, and the owner's requests for Google Drive and an auto-approv
 - OCR reads English only. Older Word files (.doc), .xls and RTF must be saved in a newer format first.
 - Corrections in a review are lost if you leave before saving; the resume and its draft stay.
 - Changing the search language in config needs every candidate's search text rebuilt.
-- Moving to Modal or Supabase is designed for but untested.
+- The hosted setup is tested here only in parts: requests behind claritypath.us and the reader that
+  starts on demand. Nothing has run on Modal or Neon yet.

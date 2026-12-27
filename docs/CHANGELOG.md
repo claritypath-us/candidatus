@@ -1,5 +1,16 @@
 # Changes
 
+## 0.5.0 (2026-12-26)
+
+- Groups: administrators choose who is in one, and owners share candidates with the groups they are in,
+  to look or to edit. A common pool is a group.
+- When someone's access is turned off, everything they own goes to a holding area that only
+  administrators can open, and give to others in whole or in part.
+- Select many candidates, or all that a search finds, to tag, share or give them to a colleague.
+- Any number of tags. Choosing one shows how many candidates have it, such as python (1,134), and tags
+  can be changed right on the profile.
+- Ready to run with the pages on GitHub Pages, the API on Modal and the data in Neon.
+
 ## 0.4.0 (2026-12-26)
 
 - Sign in with Google, for invited addresses only. Passwords are gone.

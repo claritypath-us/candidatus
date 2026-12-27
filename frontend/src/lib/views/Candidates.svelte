@@ -6,13 +6,18 @@
   import { options, relationship, words } from '../labels';
   import Dialog from '../parts/Dialog.svelte';
   import Terms from '../parts/Terms.svelte';
+  import Words from '../parts/Words.svelte';
   import { refine, route } from '../route.svelte';
-  import { app, attempt, can } from '../state.svelte';
+  import { app, attempt, can, myGroups, tagsInUse } from '../state.svelte';
+  import Chosen from './Chosen.svelte';
   import SavedSearches from './SavedSearches.svelte';
 
   type Field = Schemas['ExportRequest']['fields'][number];
   const FIELDS: Field[] = ['name', 'title', 'employer', 'city', 'state', 'country', 'email', 'phone', 'linkedin', 'status', 'industries', 'functions', 'levels', 'leadership', 'skills', 'education', 'tags', 'owner', 'source', 'last_contact', 'added', 'archived'];
   const KINDS = [['industry', 'Industry (any of these)'], ['function', 'Function (any of these)'], ['executive_level', 'Level (any of these)'], ['leadership', 'Leadership experience (all of these)'], ['skill', 'Skills (all of these)']] as const;
+
+  /** How many tags a row shows; a profile shows them all. */
+  const TAGS = 6;
 
   let filters = $state<Filters>(read(route().query));
   let page = $state(Math.max(1, Number(route().query.get('page')) || 1));
@@ -32,6 +37,23 @@
   let unused = $state('');
 
   onMount(async () => { try { meaning = await api.get<Schemas['MeaningStatus']>('/search/meaning'); } catch { meaning = null; } }); // The page works without it.
+
+  /** While choosing, only candidates that this person can give away or share are listed. */
+  let choosing = $state(false);
+  let picked = $state<string[]>([]);
+  let all = $state(false);
+  let before: Filters['scope'] = '';
+  const held = $derived(filters.scope === 'held');
+  const choose = () => { before = filters.scope; if (!held) filters.scope = 'mine'; choosing = true; };
+  const stop = () => { choosing = all = false; picked = []; filters.scope = before; };
+  /** Whose candidates to list: a scope, or `group:` and the id of a group. */
+  const whose = $derived(filters.group ? `group:${filters.group}` : filters.scope);
+  const show = (wanted: string) => {
+    const group = wanted.startsWith('group:') ? wanted.slice(6) : '';
+    filters = { ...filters, group, scope: group ? '' : (wanted as Filters['scope']) };
+  };
+  let reloads = $state(0);
+  const finished = () => { stop(); reloads += 1; };
 
   const query = $derived(write(filters).toString());
   const address = $derived([query, page > 1 ? `page=${page}` : ''].filter(Boolean).join('&'));
@@ -66,7 +88,7 @@
 
   /** Any new search starts again at the first page. */
   let last = untrack(() => query);
-  $effect.pre(() => { if (query !== last) { last = query; page = 1; } });
+  $effect.pre(() => { if (query !== last) { last = query; page = 1; picked = []; all = false; } });
 
   /** Follows a link to another search, or the browser's Back button. */
   $effect(() => {
@@ -74,6 +96,7 @@
     untrack(() => {
       if (wanted.toString() === new URLSearchParams(address).toString()) return;
       filters = read(wanted);
+      choosing = false;
       last = write(filters).toString();
       page = Math.max(1, Number(wanted.get('page')) || 1);
     });
@@ -82,6 +105,7 @@
   /** Searches shortly after typing stops. An older answer never replaces a newer one. */
   $effect(() => {
     const wanted = address;
+    void reloads;
     let stale = false;
     busy = true;
     const timer = setTimeout(async () => {
@@ -187,9 +211,7 @@
       <div class="flex flex-wrap gap-x-6">{#each options(relationship) as [code, name] (code)}<label class="tick"><input type="checkbox" value={code} bind:group={filters.status} />{name}</label>{/each}</div>
     </fieldset>
     {#if app.tags.length}
-      <fieldset class="mt-4"><legend class="font-medium">Tags (all of these)</legend>
-        <div class="flex flex-wrap gap-x-6">{#each app.tags as tag (tag.id)}<label class="tick"><input type="checkbox" value={tag.id} bind:group={filters.tag} />{tag.name}</label>{/each}</div>
-      </fieldset>
+      <div class="mt-4 max-w-xl"><Words label="Tags (all of these)" existing suggestions={tagsInUse()} bind:values={() => app.tags.filter((tag) => filters.tag.includes(tag.id)).map((tag) => tag.name), (names) => (filters.tag = app.tags.filter((tag) => names.includes(tag.name)).map((tag) => tag.id))} /></div>
     {/if}
     <fieldset class="mt-4"><legend class="font-medium">Also</legend>
       <div class="flex flex-wrap gap-x-6">
@@ -198,7 +220,7 @@
         <label class="tick"><input type="checkbox" bind:checked={filters.hide_archived} />Hide archived</label>
       </div>
     </fieldset>
-    <button type="button" class="btn-quiet mt-4" disabled={!used} onclick={() => (filters = { ...blank(), q: filters.q, scope: filters.scope, sort: filters.sort })}>Clear filters</button>
+    <button type="button" class="btn-quiet mt-4" disabled={!used} onclick={() => (filters = { ...blank(), q: filters.q, scope: filters.scope, group: filters.group, sort: filters.sort })}>Clear filters</button>
   </section>
 {/if}
 
@@ -206,7 +228,14 @@
 {#if result}
   <div class="mb-3 flex flex-wrap items-center gap-3">
     <p class="mr-auto" aria-live="polite">{busy ? 'Searching…' : result.total === 1 ? '1 candidate' : `${result.total.toLocaleString()} candidates`}</p>
-    {#if app.people.length > 1}<select class="w-auto!" aria-label="Whose candidates" bind:value={filters.scope}><option value="">Mine and shared</option><option value="mine">Mine</option><option value="shared">Shared by others</option></select>{/if}
+    {#if app.people.length > 1 && !choosing}
+      <select class="w-auto! max-w-full" aria-label="Whose candidates" value={whose} onchange={(event) => show(event.currentTarget.value)}>
+        <option value="">Mine and shared</option><option value="mine">Mine</option><option value="shared">Shared by others</option>
+        {#each myGroups() as group (group.id)}<option value="group:{group.id}">In {group.name}</option>{/each}
+        {#if filters.group && !myGroups().some((group) => group.id === filters.group)}<option value="group:{filters.group}">In a group you are not in</option>{/if}
+        {#if can('manage_users')}<option value="held">Holding area</option>{/if}
+      </select>
+    {/if}
     <label class="flex items-center gap-2"><span class="hint whitespace-nowrap">Sort by</span>
       <select bind:value={filters.sort}>
         <option value="">{filters.q || filters.about ? 'Best match' : 'Newest'}</option>
@@ -214,11 +243,22 @@
         <option value="name">Last name</option><option value="title">Title</option><option value="employer">Employer</option><option value="last_contact">Last contact</option>
       </select>
     </label>
+    {#if can('edit') && !choosing}<button type="button" class="btn-quiet" disabled={!result.total} onclick={choose}>Select</button>{/if}
     {#if can('export')}<button type="button" class="btn-quiet" disabled={!result.total} onclick={() => (exporting = true)}>Export</button>{/if}
   </div>
+  {#if choosing}
+    <section class="panel sticky top-2 z-10 mb-3 flex flex-wrap items-center gap-3 py-3!" aria-label="Selected candidates">
+      <p class="mr-auto" aria-live="polite"><span class="font-medium">{(all ? result.total : picked.length).toLocaleString()} selected.</span> <span class="hint">{held ? 'From the holding area.' : 'Only candidates you own are listed.'}</span></p>
+      <label class="tick"><input type="checkbox" bind:checked={all} disabled={busy || !result.total} />All {result.total.toLocaleString()} in this search</label>
+      <Chosen selection={all ? { filters: body(filters) as unknown as Schemas['CandidateFilters'] } : { candidate_ids: picked }} count={busy ? 0 : all ? result.total : picked.length} {held} ondone={finished} />
+      <button type="button" class="btn-quiet" onclick={stop}>Cancel</button>
+    </section>
+  {/if}
   <ul class={['rows panel py-2!', (busy) && 'opacity-60']}>
     {#each result.items as row (row.id)}
-      <li class="relative grid gap-x-6 gap-y-1 py-4 md:grid-cols-[1fr_13rem_9rem]">
+      <li class="relative flex gap-3 py-4">
+        {#if choosing}<label class="relative z-1 -my-1 grid size-11 flex-none cursor-pointer place-items-center"><input type="checkbox" aria-label="Select {row.display_name}" value={row.id} disabled={all} checked={all || picked.includes(row.id)} onchange={(event) => (picked = event.currentTarget.checked ? [...picked, row.id] : picked.filter((id) => id !== row.id))} /></label>{/if}
+        <div class="grid min-w-0 flex-1 gap-x-6 gap-y-1 md:grid-cols-[1fr_13rem_9rem]">
         <div class="min-w-0">
           <a href="#/candidate/{row.id}" class="font-medium after:absolute after:inset-0 hover:underline">{row.display_name}</a>
           <p class="wrap-anywhere">{job(row) || 'No current job'}</p>
@@ -227,11 +267,12 @@
             <p class="mt-1 text-[0.95rem] text-muted wrap-anywhere">{#if quote.where}<span class="font-medium">{quote.where}:</span>{' '}{/if}{#each quote.pieces as piece, place (place)}{#if piece.match}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</p>
           {/each}
         </div>
-        <div class="flex flex-wrap content-start gap-1.5"><span class="chip">{relationship[row.relationship_status]}</span>{#if row.archived_at}<span class="chip bg-[#eee]! text-muted!">Archived</span>{/if}{#each row.tags as tag (tag)}<span class="hint self-center">#{tag}</span>{/each}</div>
-        <div class="hint">{#if app.people.length > 1}<p>{row.is_mine ? (row.sharing === 'private' ? 'Private' : 'Mine, shared') : `Shared by ${row.owner}`}</p>{/if}<p>{row.last_contact_on ? `Last contact ${day(row.last_contact_on)}` : 'No contact yet'}</p></div>
+        <div class="flex flex-wrap content-start gap-1.5"><span class="chip">{relationship[row.relationship_status]}</span>{#if row.archived_at}<span class="chip bg-[#eee]! text-muted!">Archived</span>{/if}{#each row.tags.slice(0, TAGS) as tag (tag)}<span class="hint self-center wrap-anywhere">#{tag}</span>{/each}{#if row.tags.length > TAGS}<span class="hint self-center">and {row.tags.length - TAGS} more</span>{/if}</div>
+        <div class="hint">{#if app.people.length > 1}<p>{row.is_mine ? (row.is_shared ? 'Mine, shared' : 'Private') : held ? `Left by ${row.owner}` : `Shared by ${row.owner}`}</p>{/if}<p>{row.last_contact_on ? `Last contact ${day(row.last_contact_on)}` : 'No contact yet'}</p></div>
+        </div>
       </li>
     {:else}
-      <li class="py-6 text-muted">{used || filters.q || filters.scope ? 'Nobody matches. Try fewer words or filters.' : 'No candidates yet.'}</li>
+      <li class="py-6 text-muted">{used || filters.q || filters.scope || filters.group ? 'Nobody matches. Try fewer words or filters.' : 'No candidates yet.'}</li>
     {/each}
   </ul>
   {#if pages > 1}

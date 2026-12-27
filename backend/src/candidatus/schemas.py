@@ -112,12 +112,14 @@ class Me(BaseModel):
     role: Role
     permissions: list[Permission]
     default_sharing: Sharing = Field(description="How candidates you add are shared at first.")
+    default_group_id: UUID | None = Field(description="With which group; with everyone if null.")
 
 
 class MeUpdate(In):
     """Your own preferences."""
 
     default_sharing: Sharing
+    default_group_id: UUID | None = None
 
 
 class Person(Out):
@@ -162,15 +164,33 @@ class OwnerIn(In):
 
 
 class SharingIn(In):
-    """Who besides the owner may open a candidate."""
+    """What a group, or everyone who can sign in, may do with a candidate."""
 
     sharing: Sharing
+    group_id: UUID | None = Field(default=None, description="Everyone, if left out.")
 
 
-class HandedOver(BaseModel):
-    """How many candidates changed owner."""
+class ShareOut(BaseModel):
+    """A group that may open a candidate."""
 
-    candidates: int
+    group_id: UUID
+    name: str
+    access: Sharing
+
+
+class GroupIn(In):
+    """A group and everyone in it."""
+
+    name: Line
+    member_ids: list[UUID] = Field(default=[], max_length=1000)
+
+
+class GroupOut(Out):
+    """A group, as its members and administrators see it."""
+
+    id: UUID
+    name: str
+    members: list[Person]
 
 
 # --- Lists -------------------------------------------------------------------
@@ -206,6 +226,12 @@ class TagOut(Out):
 
     id: UUID
     name: str
+
+
+class TagCount(TagOut):
+    """A tag and how often it is used."""
+
+    candidates: int = Field(description="Candidates with this tag that you may open.")
 
 
 # --- Candidates --------------------------------------------------------------
@@ -261,7 +287,7 @@ class CandidateUpdate(In):
         default=[], max_length=50, description="Replaces the whole list; first of a kind is main."
     )
     tags: list[Line] = Field(
-        default=[], max_length=100, description="Tag names; new ones are added."
+        default=[], max_length=1000, description="Tag names; new ones are added."
     )
     term_ids: list[UUID] = Field(
         default=[], max_length=200, description="Every list entry except skills."
@@ -378,8 +404,8 @@ class CandidateRow(BaseModel):
     created_at: datetime
     archived_at: datetime | None
     owner: str
-    sharing: Sharing
     is_mine: bool
+    is_shared: bool = Field(description="Whether anyone but the owner can open it.")
     evidence: list[Evidence]
 
 
@@ -425,8 +451,10 @@ class CandidateOut(Out):
     source: str | None
     owner: Person
     creator: Person | None
-    sharing: Sharing
+    sharing: Sharing = Field(description="What everyone who can sign in may do.")
+    shares: list[ShareOut] = Field(description="Groups it is shared with. Empty unless yours.")
     is_mine: bool
+    is_held: bool = Field(description="The owner has left, so only administrators can open it.")
     can_edit: bool = Field(description="Whether you may change this profile.")
     created_at: datetime
     updated_at: datetime
@@ -817,8 +845,10 @@ class CandidateFilters(In):
     )
     tag: list[UUID] = Field(default=[], description="Every chosen tag.")
     owner: UUID | None = None
-    scope: Literal["mine", "shared"] | None = Field(
-        default=None, description="Only your own, or only those that others share."
+    group: UUID | None = Field(default=None, description="Shared with this group of yours.")
+    scope: Literal["mine", "shared", "held"] | None = Field(
+        default=None,
+        description="Only your own, only those that others share, or only the holding area.",
     )
     min_years: int | None = Field(default=None, ge=0, le=80)
     board: bool = False
@@ -831,6 +861,52 @@ class CandidateFilters(In):
     )
     hide_archived: bool = False
     sort: Sort | None = Field(default=None, description="Default: relevance, or newest first.")
+
+
+class Selection(In):
+    """Some candidates: either by id, or all that match a search."""
+
+    candidate_ids: list[UUID] = Field(default=[], max_length=1000)
+    filters: CandidateFilters | None = None
+
+    @model_validator(mode="after")
+    def check_choice(self) -> Self:
+        """Require exactly one of the two."""
+        if bool(self.candidate_ids) == (self.filters is not None):
+            raise ValueError("Choose candidates, or a search.")
+        return self
+
+
+class TransferIn(Selection):
+    """Candidates to give to someone."""
+
+    owner_id: UUID
+
+
+class ShareManyIn(Selection, SharingIn):
+    """Candidates to share, or to stop sharing."""
+
+
+class TagManyIn(Selection):
+    """Tags to put on candidates, or to take off."""
+
+    tags: list[Line] = Field(min_length=1, max_length=100)
+    remove: bool = False
+
+
+class Changed(BaseModel):
+    """The result of changing many candidates."""
+
+    candidates: int
+
+
+class Held(BaseModel):
+    """What someone who has left still owns."""
+
+    owner: Person
+    candidates: int
+    imports: int
+    documents: list[DocumentOut] = Field(description="Resumes nobody has checked yet.")
 
 
 class PagedFilters(CandidateFilters):

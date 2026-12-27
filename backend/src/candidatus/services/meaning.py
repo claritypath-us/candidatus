@@ -155,6 +155,23 @@ def _of_words(url: str, words: str) -> list[float]:  # noqa: ARG001 - part of th
     return _vectors(ai_settings.providers[ai_settings.embedder.provider], [words])[0]
 
 
+def _waiting() -> ColumnElement[bool]:
+    """Match passages that the current model has not seen."""
+    return or_(Passage.model.is_(None), Passage.model != get_ai_settings().embedder.model)
+
+
+def waiting() -> bool:
+    """Say whether any passage still has to be sent to the model.
+
+    Returns:
+        False too while searching by meaning is off.
+    """
+    with Session(get_engine()) as db:
+        if _provider(db) is None:
+            return False
+        return db.scalar(select(Passage.id).where(_waiting()).limit(1)) is not None
+
+
 def run_some() -> bool:
     """Send a few waiting passages to the model. Runs in the background.
 
@@ -167,9 +184,7 @@ def run_some() -> bool:
         if provider is None:
             return False
         waiting = db.execute(
-            select(Passage.id, Passage.heading, Passage.text)
-            .where(or_(Passage.model.is_(None), Passage.model != model))
-            .limit(_AT_ONCE)
+            select(Passage.id, Passage.heading, Passage.text).where(_waiting()).limit(_AT_ONCE)
         ).all()
     if not waiting:
         return False

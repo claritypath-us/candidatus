@@ -27,7 +27,7 @@
   const show = (field: MergeField, value: string) => (CODES.has(field) ? (LABELS[value] ?? value) : value);
   const differs = $derived(one && two ? differences(one, two) : []);
   const blocked = $derived(one && two && [one, two].some((person) => person.relationship_status === 'do_not_contact'));
-  const exposed = $derived(one && two && one.sharing !== 'private' && two.sharing === 'private');
+  const exposed = $derived(one && two && two.sharing === 'private' && (one.sharing !== 'private' || (!one.is_mine && !one.is_held) || one.shares.some((row) => !two?.shares.some((other) => other.group_id === row.group_id))));
   const amount = (count: number, name: string) => `${count} ${name}${count === 1 ? '' : 's'}`;
   const facts = (person: Person) => [
     [person.current_title, person.current_employer].filter(Boolean).join(' at ') || 'No current job',
@@ -117,7 +117,7 @@
       </section>
     {/if}
     {#if blocked}<p class="doubt">One of them is marked “Do not contact”, so the merged profile will be too.</p>{/if}
-    {#if exposed}<p class="doubt">The profile that stays is shared, so everything from the private one becomes visible to everyone here.</p>{/if}
+    {#if exposed}<p class="doubt">The profile that stays is shared with more people, who will also see everything from the other one.</p>{/if}
     <div class="flex flex-wrap gap-3">
       <button type="button" class="btn" disabled={busy} onclick={merge}>{busy ? 'Merging…' : 'Merge the profiles'}</button>
       <a class="btn-quiet" href="#/candidate/{kept}">Cancel</a>

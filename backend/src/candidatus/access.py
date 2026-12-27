@@ -2,12 +2,13 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
+from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, or_, select
+from sqlalchemy import ColumnElement, Select, and_, or_, select
 
 from candidatus.enums import ChangeSource, Role, Sharing
 from candidatus.errors import ConflictError, ForbiddenError, NotFoundError
-from candidatus.models import Candidate, Document, User
+from candidatus.models import Candidate, CandidateShare, Document, GroupMember, User
 
 
 class Permission(StrEnum):
@@ -63,6 +64,11 @@ class Actor:
         if not self.can(permission):
             raise ForbiddenError("Your role does not allow this. Ask an administrator.")
 
+    @property
+    def groups(self) -> frozenset[UUID]:
+        """The groups this person is in."""
+        return frozenset(group.id for group in self.user.groups)
+
     def owns(self, candidate: Candidate) -> bool:
         """Say whether a candidate belongs to this person.
 
@@ -74,16 +80,40 @@ class Actor:
         """
         return candidate.owner_id == self.user.id
 
-    def may_open(self, candidate: Candidate) -> bool:
-        """Say whether this person may see a candidate. Administrators are no exception.
+    def holds(self, candidate: Candidate) -> bool:
+        """Say whether a candidate waits for this administrator, because its owner has left.
 
         Args:
             candidate: The record.
 
         Returns:
-            True for the owner, and for everyone once it is shared.
+            True for administrators, while the owner's access is off.
         """
-        return self.owns(candidate) or candidate.sharing != Sharing.PRIVATE
+        return self.can(Permission.MANAGE_USERS) and not candidate.owner.is_active
+
+    def _access(self, candidate: Candidate) -> Sharing:
+        """Work out how far a candidate is open to this person, whatever their role."""
+        if self.owns(candidate) or self.holds(candidate):
+            return Sharing.EDIT
+        if not candidate.owner.is_active:
+            return Sharing.PRIVATE  # Held for administrators, however it was shared before.
+        groups = self.groups
+        levels = {candidate.sharing, *(s.access for s in candidate.shares if s.group_id in groups)}
+        for level in (Sharing.EDIT, Sharing.VIEW):
+            if level in levels:
+                return level
+        return Sharing.PRIVATE
+
+    def may_open(self, candidate: Candidate) -> bool:
+        """Say whether this person may see a candidate. Administrators see only what is held.
+
+        Args:
+            candidate: The record.
+
+        Returns:
+            True for the owner, and for whoever it is shared with.
+        """
+        return self._access(candidate) != Sharing.PRIVATE
 
     def may_edit(self, candidate: Candidate) -> bool:
         """Say whether this person may change a candidate.
@@ -92,10 +122,9 @@ class Actor:
             candidate: The record.
 
         Returns:
-            True if their role can edit, and they own it or it is shared for editing.
+            True if their role can edit, and they own it or it is shared with them for editing.
         """
-        shared = candidate.sharing == Sharing.EDIT
-        return self.can(Permission.EDIT) and (self.owns(candidate) or shared)
+        return self.can(Permission.EDIT) and self._access(candidate) == Sharing.EDIT
 
     def allow(self, candidate: Candidate | None, *, edit: bool = False) -> Candidate:
         """Stop unless this person may open, or change, a candidate.
@@ -125,21 +154,67 @@ class Actor:
                 )
         return candidate
 
-    def sees(self) -> ColumnElement[bool]:
+    def _open_to_me(self, *levels: Sharing) -> ColumnElement[bool]:
+        """Match this person's own candidates, and those shared with them at one of these levels."""
+        through_group = (
+            select(CandidateShare.candidate_id)
+            .join(GroupMember, GroupMember.group_id == CandidateShare.group_id)
+            .where(GroupMember.user_id == self.user.id, CandidateShare.access.in_(levels))
+        )
+        return or_(
+            Candidate.owner_id == self.user.id,
+            and_(
+                or_(Candidate.sharing.in_(levels), Candidate.id.in_(through_group)),
+                ~is_held(),
+            ),
+        )
+
+    def sees(self, *, held: bool = True) -> ColumnElement[bool]:
         """Build :meth:`may_open` as a condition for queries on ``Candidate``.
+
+        Args:
+            held: False to leave out what waits in the holding area, also for administrators.
 
         Returns:
             The condition. Every query that lists or counts candidates needs it.
         """
-        return or_(Candidate.owner_id == self.user.id, Candidate.sharing != Sharing.PRIVATE)
+        mine = self._open_to_me(Sharing.VIEW, Sharing.EDIT)
+        return or_(mine, is_held()) if held and self.can(Permission.MANAGE_USERS) else mine
+
+    def edits(self) -> ColumnElement[bool]:
+        """Build :meth:`may_edit` as a condition, for someone whose role can edit.
+
+        Returns:
+            The condition.
+        """
+        mine = self._open_to_me(Sharing.EDIT)
+        return or_(mine, is_held()) if self.can(Permission.MANAGE_USERS) else mine
 
     def sees_document(self) -> ColumnElement[bool]:
         """Build a condition for queries on ``Document``.
 
         Returns:
-            Matches resumes on candidates this person may open, and their own waiting ones.
+            Matches resumes on candidates this person may open, and waiting ones that are their own
+            or, for administrators, held.
         """
+        waiting = Document.uploaded_by == self.user.id
+        if self.can(Permission.MANAGE_USERS):
+            waiting = or_(waiting, Document.uploaded_by.in_(_gone()))
         return or_(
-            and_(Document.candidate_id.is_(None), Document.uploaded_by == self.user.id),
+            and_(Document.candidate_id.is_(None), waiting),
             Document.candidate_id.in_(select(Candidate.id).where(self.sees())),
         )
+
+
+def _gone() -> Select[UUID]:
+    """Find people whose access is off."""
+    return select(User.id).where(User.is_active.is_(False))
+
+
+def is_held() -> ColumnElement[bool]:
+    """Match candidates in the holding area: their owner's access is off.
+
+    Returns:
+        A condition for queries on ``Candidate``.
+    """
+    return Candidate.owner_id.in_(_gone())

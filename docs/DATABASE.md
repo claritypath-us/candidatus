@@ -22,10 +22,12 @@ PostgreSQL 15 or later with `vector` and `pg_trgm`. Tables are defined in
 | `organizations`, `organization_names`, `different_organizations` | Companies and schools under all their names; pairs that are not the same |
 | `candidate_passages` | Parts of profiles with their vectors, for search by meaning and for quotes |
 | `saved_searches` | Each person's saved searches |
+| `groups`, `group_members`, `candidate_shares` | Groups, who is in them, and what each may do with a candidate |
 | `users`, `login_sessions`, `sign_in_links` | Accounts |
 
 A merged record keeps its row, with `candidates.merged_into_id` set; every list must leave it out.
-`candidates.owner_id` and `sharing` say who may open a record; every query needs `Actor.sees()`.
+`candidates.owner_id`, `sharing` (everyone) and `candidate_shares` (groups) say who may open a record, and
+`users.is_active` of the owner whether it is in the holding area; every query needs `Actor.sees()`.
 
 Facts carry `source` (`manual`, `resume` or `import`) and `verification`.
 
@@ -36,7 +38,7 @@ cd backend
 # edit models.py, then:
 uv run python -c 'from alembic import command; from alembic.config import Config
 c = Config(); c.set_main_option("script_location", "src/candidatus/migrations")
-command.revision(c, "what changed", autogenerate=True, rev_id="0006")'
+command.revision(c, "what changed", autogenerate=True, rev_id="0007")'
 uv run candidatus migrate
 ```
 

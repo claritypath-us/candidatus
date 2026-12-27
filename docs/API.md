@@ -21,8 +21,13 @@ running app.
 - `POST /candidates/{id}/merge` merges another record into this one; `POST /merges/{id}/undo`
   separates them. The old id keeps working for reading and returns the record that was kept.
 
-- `PUT /candidates/{id}/sharing` sets `private`, `view` or `edit`; `PUT /candidates/{id}/owner` gives the
+- `PUT /candidates/{id}/sharing` sets `private`, `view` or `edit` for everyone, or for `group_id`; `PUT /candidates/{id}/owner` gives the
   candidate away. A private candidate of someone else answers 404, as if it did not exist.
+- `POST /candidates/transfer`, `/candidates/share` and `/candidates/tags` do the same for many: send
+  `candidate_ids`, or `filters` for everything of yours that a search finds.
+- `/groups` manages groups. `GET /holding` lists what people who left own, `scope=held` finds those
+  candidates, and `POST /users/{id}/hand-over` gives everything to someone.
+- `GET /tags` says how many candidates you may open have each tag.
 - `q` understands AND, OR, NOT, brackets, "phrases" and prefix*; `about` searches by meaning.
   `POST /search/understand` turns a question into filters without searching. `/searches` keeps them.
 - `/organizations` lists company and school names; `join`, `different` and `separate` clean them up.

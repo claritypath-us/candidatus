@@ -9,6 +9,7 @@
   import Candidates from './lib/views/Candidates.svelte';
   import Dashboard from './lib/views/Dashboard.svelte';
   import Duplicates from './lib/views/Duplicates.svelte';
+  import Holding from './lib/views/Holding.svelte';
   import ImportList from './lib/views/ImportList.svelte';
   import Merge from './lib/views/Merge.svelte';
   import Review from './lib/views/Review.svelte';
@@ -18,7 +19,7 @@
 
   const NAV = [['', 'Dashboard'], ['candidates', 'Candidates'], ['settings', 'Settings']] as const;
   const parts = $derived(route().parts);
-  const section = $derived(['candidate', 'new', 'resume', 'import', 'duplicates', 'merge'].includes(parts[0] ?? '') ? 'candidates' : (parts[0] ?? ''));
+  const section = $derived(['candidate', 'new', 'resume', 'import', 'duplicates', 'merge'].includes(parts[0] ?? '') ? 'candidates' : parts[0] === 'holding' ? 'settings' : (parts[0] ?? ''));
 
   onMount(resume);
 </script>
@@ -70,6 +71,7 @@
       {:else if parts[0] === 'new'}{const target = $derived(route().query.get('for') ?? undefined)}{#key target}<Add {target} />{/key}
       {:else if parts[0] === 'resume' && parts[1]}{#key parts[1]}<Review id={parts[1]} batch={route().query.get('batch') ?? undefined} />{/key}
       {:else if parts[0] === 'candidate' && parts[1]}{#key parts[1]}<Candidate id={parts[1]} screen={parts[2] ?? 'profile'} />{/key}
+      {:else if parts[0] === 'holding'}<Holding />
       {:else if parts[0] === 'settings'}<Settings />
       {:else}<Dashboard />{/if}
     </main>

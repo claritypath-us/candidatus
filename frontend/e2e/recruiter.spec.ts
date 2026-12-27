@@ -22,8 +22,8 @@ test('a recruiter builds and searches the database', async ({ page, browser }) =
   await page.getByRole('textbox', { name: 'LinkedIn' }).fill('linkedin.com/in/maria');
   await page.getByLabel('City').fill('Atlanta');
   await page.getByLabel('Industries').selectOption({ label: '– Biotechnology' });
-  await page.getByLabel('Skills').fill('Treasury, M&A,');
-  await page.getByLabel('Tags').fill('Board ready');
+  await page.getByRole('combobox', { name: 'Skills' }).fill('Treasury, M&A,');
+  await page.getByRole('combobox', { name: 'Tags' }).fill('Board ready');
   await page.getByLabel('First note').fill('Met at the Atlanta finance dinner');
   await shot(page, '2-add');
   await page.getByRole('button', { name: 'Save candidate' }).click();
@@ -83,7 +83,8 @@ test('a recruiter builds and searches the database', async ({ page, browser }) =
   await box.fill('M&A');
   await page.getByRole('button', { name: 'Filters' }).click();
   await page.getByLabel('Industry (any of these)').selectOption({ label: 'Life Sciences' });
-  await page.getByLabel('Board ready').check();
+  await page.getByRole('combobox', { name: 'Tags (all of these)' }).fill('board');
+  await page.getByRole('option', { name: 'Board ready (1)' }).click();
   await expect(page.getByText('1 candidate', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/term=/);
   await shot(page, '5-search');
@@ -126,7 +127,7 @@ test('a recruiter builds and searches the database', async ({ page, browser }) =
   await expect(other.getByText('No candidates yet')).toBeVisible();
   await page.goto('#/');
   await page.getByRole('link', { name: /María Santos/ }).first().click();
-  await page.getByLabel('Who can open this').selectOption('view');
+  await page.getByRole('combobox', { name: 'Everyone here', exact: true }).selectOption('view');
   await page.getByRole('dialog').getByRole('button', { name: 'Share' }).click();
   await expect(page.getByText('Everyone here can look at this profile now.')).toBeVisible();
   await other.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Candidates' }).click();

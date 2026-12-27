@@ -7,6 +7,7 @@ server:
   public_url: ${CANDIDATUS_PUBLIC_URL:-http://127.0.0.1:8020}   # Google sends people back here
   base_path: /candidatus
   static_dir: /app/static
+  api_docs: true
 database:
   url: ${CANDIDATUS_DATABASE_URL}
   password_file: ${CANDIDATUS_DATABASE_PASSWORD_FILE:-}

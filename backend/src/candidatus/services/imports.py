@@ -468,6 +468,23 @@ def retry(db: Session, actor: Actor, import_id: UUID) -> ImportOut:
 # --- Spreadsheet rows ---------------------------------------------------------
 
 
+def rows_waiting(db: Session) -> bool:
+    """Say whether spreadsheet rows are waiting to be added.
+
+    Args:
+        db: The current transaction.
+
+    Returns:
+        True if there are any, not counting paused imports.
+    """
+    query = (
+        select(ImportItem.id)
+        .join(ImportBatch, ImportBatch.id == ImportItem.import_id)
+        .where(ImportItem.status == ItemStatus.WAITING, ImportBatch.state == ImportState.RUNNING)
+    )
+    return db.scalar(query.limit(1)) is not None
+
+
 def add_waiting_rows() -> bool:
     """Add the next few spreadsheet rows as candidates. Runs in the background.
 

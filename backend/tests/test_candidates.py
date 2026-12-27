@@ -200,6 +200,56 @@ def test_deleting_a_tag(admin, add, find):
     assert find(q="alpha") == []
 
 
+def test_tags_count_only_what_this_person_can_open(admin, join, add):
+    ann = join("recruiter", email="ann@example.com")
+    mine = add(tags=["Python", "Go"])
+    add(last_name="Lee", tags=["python"])
+    add(ann, last_name="Ray", tags=["Python"])
+
+    def counts(client):
+        return {tag["name"]: tag["candidates"] for tag in client.get("/tags").json()}
+
+    assert counts(admin) == {"Go": 1, "Python": 2}
+    assert counts(ann) == {"Python": 1}
+    admin.put(f"/candidates/{mine['id']}/sharing", json={"sharing": "view"})
+    assert counts(ann) == {"Go": 1, "Python": 2}
+    # What someone who left tagged stays out of the number, as it does out of ordinary lists.
+    admin.patch(f"/users/{ann.user_id}", json={"is_active": False})
+    assert counts(admin) == {"Go": 1, "Python": 2}
+
+
+def test_a_candidate_takes_hundreds_of_tags(admin, add):
+    person = add(tags=[f"Tag {number}" for number in range(400)])
+    assert len(person["tags"]) == 400
+    assert len(admin.get("/tags").json()) == 400
+
+
+def test_tagging_many_at_once(admin, join, add, find):
+    ann = join("recruiter", email="ann@example.com")
+    ids = [add(tags=["Go"])["id"], add(last_name="Lee")["id"]]
+    theirs = add(ann, last_name="Ray")
+
+    def tag(tags, *, remove=False, client=admin, **chosen):
+        return client.post("/candidates/tags", json={"tags": tags, "remove": remove, **chosen})
+
+    assert tag(["Python", "go"], candidate_ids=ids).json() == {"candidates": 2}
+    assert tag(["python"], candidate_ids=ids).json() == {"candidates": 0}
+    assert sorted(find(q="python")) == ["Ana Lee", "Ana Ruiz"]
+    changes = admin.get(f"/candidates/{ids[0]}/history").json()["changes"]
+    assert changes[0]["changes"]["tags"] == [["Go"], ["Go", "Python"]]
+    assert tag(["Go", "Unknown"], remove=True, filters={"scope": "mine"}).json() == {
+        "candidates": 2
+    }
+    assert [tag["name"] for tag in admin.get("/tags").json()] == ["Python"]
+    # Neither someone else's private candidate nor one shared for editing.
+    assert tag(["X"], candidate_ids=[theirs["id"]]).status_code == 404
+    ann.put(f"/candidates/{theirs['id']}/sharing", json={"sharing": "edit"})
+    assert tag(["X"], candidate_ids=[theirs["id"]]).status_code == 403
+    assert tag([], candidate_ids=ids).status_code == 422
+    reader = join("read_only")
+    assert tag(["X"], client=reader, candidate_ids=ids).status_code == 403
+
+
 def test_dashboard(admin, join, add):
     first, second = add(), add(last_name="Lee", relationship_status="active")
     admin.post(f"/candidates/{second['id']}/archive")

@@ -61,7 +61,7 @@ convention = "google"
 extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["ANN", "ARG001", "D", "E402", "E731", "E501", "PLR2004", "S"]
+"tests/*" = ["ANN", "ARG001", "D", "E402", "E731", "E501", "PLR0917", "PLR2004", "S"]
 "src/candidatus/migrations/versions/*" = ["D", "E501"]
 
 [tool.mypy]

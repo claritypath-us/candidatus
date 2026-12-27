@@ -5,14 +5,14 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from candidatus.access import Actor, Permission
 from candidatus.config import get_settings
-from candidatus.enums import Role, Sharing
+from candidatus.enums import ImportState, Role, Sharing
 from candidatus.errors import ConflictError, NotFoundError, SignInError
-from candidatus.models import Candidate, LoginSession, SignInLink, User
+from candidatus.models import Candidate, CandidateShare, ImportBatch, LoginSession, SignInLink, User
 from candidatus.schemas import MeUpdate, UserCreate, UserOut, UserUpdate
 from candidatus.services import audit
 from candidatus.services.google import Account
@@ -171,8 +171,11 @@ def update_me(db: Session, actor: Actor, data: MeUpdate) -> User:
         The changed user.
     """
     user = db.get_one(User, actor.user.id)
-    before = {"default_sharing": user.default_sharing}
+    if data.default_group_id and data.default_group_id not in actor.groups:
+        raise NotFoundError("You are not in that group.")
+    before = {name: getattr(user, name) for name in MeUpdate.model_fields}
     user.default_sharing = data.default_sharing
+    user.default_group_id = data.default_group_id
     changes = audit.difference(before, data.model_dump())
     if changes:
         audit.record(db, actor, "updated", "user", entity_id=user.id, changes=changes)
@@ -188,7 +191,10 @@ def people(db: Session) -> list[UserOut]:
     Returns:
         Everyone, by name.
     """
-    private = func.count().filter(Candidate.sharing == Sharing.PRIVATE)
+    private = func.count().filter(
+        Candidate.sharing == Sharing.PRIVATE,
+        ~exists().where(CandidateShare.candidate_id == Candidate.id),
+    )
     owned = {
         owner: (total, hidden)
         for owner, total, hidden in db.execute(
@@ -299,8 +305,14 @@ def update_user(db: Session, actor: Actor, user_id: UUID, data: UserUpdate) -> U
     before = {field: getattr(user, field) for field in wanted}
     for field, value in wanted.items():
         setattr(user, field, value)
-    if not user.is_active:
+    if wanted.get("is_active") is False:
         _end_access(db, user)
+        # Whatever is still in line waits in the holding area, instead of adding to it.
+        db.execute(
+            update(ImportBatch)
+            .where(ImportBatch.created_by == user.id, ImportBatch.state == ImportState.RUNNING)
+            .values(state=ImportState.PAUSED)
+        )
     changes = audit.difference(before, wanted)
     audit.record(db, actor, "updated", "user", entity_id=user.id, changes=changes)
     return user

@@ -27,6 +27,7 @@ from candidatus.models import (
     AuditEntry,
     Candidate,
     CandidateMerge,
+    CandidateShare,
     CandidateTerm,
     CandidateView,
     Contact,
@@ -48,6 +49,7 @@ from candidatus.schemas import (
     Person,
     PositionIn,
     PositionOut,
+    ShareOut,
     TagOut,
     TermOut,
 )
@@ -91,6 +93,7 @@ def get(db: Session, actor: Actor, candidate_id: UUID, *, edit: bool = False) ->
         .options(
             joinedload(Candidate.owner),
             joinedload(Candidate.creator),
+            selectinload(Candidate.shares).joinedload(CandidateShare.group),
             selectinload(Candidate.contacts),
             selectinload(Candidate.positions),
             selectinload(Candidate.education),
@@ -123,7 +126,14 @@ def profile(db: Session, actor: Actor, candidate_id: UUID) -> CandidateOut:
     return CandidateOut(
         **simple,
         owner=Person.model_validate(person.owner),
+        shares=[
+            ShareOut(group_id=row.group_id, name=row.group.name, access=row.access)
+            for row in sorted(person.shares, key=lambda row: row.group.name.casefold())
+        ]
+        if actor.owns(person) or actor.holds(person)
+        else [],
         is_mine=actor.owns(person),
+        is_held=not person.owner.is_active,
         can_edit=actor.may_edit(person),
         creator=Person.model_validate(person.creator) if person.creator else None,
         contacts=[ContactOut.model_validate(row) for row in person.contacts],
@@ -267,9 +277,13 @@ def create(db: Session, actor: Actor, data: CandidateCreate) -> UUID:
     """
     actor.require(Permission.EDIT)
     values = data.model_dump(exclude=_LISTS)
-    values |= {"owner_id": actor.user.id, "sharing": Sharing(actor.user.default_sharing)}
+    group = actor.user.default_group_id
+    level = Sharing(actor.user.default_sharing)
+    values |= {"owner_id": actor.user.id, "sharing": Sharing.PRIVATE if group else level}
     candidate = Candidate(**values, created_by=actor.user.id, display_name="", normalized_name="")
     _set_names(candidate)
+    if group in actor.groups and level != Sharing.PRIVATE:
+        candidate.shares = [CandidateShare(group_id=group, access=level)]
     db.add(candidate)
     db.flush()
     changes = audit.difference({}, values)

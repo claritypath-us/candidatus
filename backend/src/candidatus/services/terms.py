@@ -3,15 +3,15 @@
 from collections.abc import Iterable
 from uuid import UUID
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from candidatus.access import Actor, Permission
 from candidatus.config import read_yaml
-from candidatus.enums import Sharing, TermKind
+from candidatus.enums import TermKind
 from candidatus.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 from candidatus.models import Candidate, CandidateTag, CandidateTerm, Position, Tag, Term
-from candidatus.schemas import TermCreate, TermUpdate
+from candidatus.schemas import TagCount, TermCreate, TermUpdate
 from candidatus.services import audit
 from candidatus.services.index import reindex
 from candidatus.text import normalize
@@ -151,6 +151,19 @@ def find_or_create_skills(db: Session, names: Iterable[str]) -> list[Term]:
     return list(found.values())
 
 
+def find_tags(db: Session, names: Iterable[str]) -> list[Tag]:
+    """Look up tags by name.
+
+    Args:
+        db: The current transaction.
+        names: Tag names as typed.
+
+    Returns:
+        The ones that exist.
+    """
+    return list(db.scalars(select(Tag).where(Tag.normalized_name.in_(_distinct(names)))))
+
+
 def find_or_create_tags(db: Session, names: Iterable[str]) -> list[Tag]:
     """Turn tag names into tags, adding the ones that are new.
 
@@ -162,8 +175,7 @@ def find_or_create_tags(db: Session, names: Iterable[str]) -> list[Tag]:
         One tag per distinct name.
     """
     wanted = _distinct(names)
-    query = select(Tag).where(Tag.normalized_name.in_(wanted))
-    found = {tag.normalized_name: tag for tag in db.scalars(query)}
+    found = {tag.normalized_name: tag for tag in find_tags(db, wanted.values())}
     for key, name in wanted.items():
         if key not in found:
             found[key] = Tag(name=name, normalized_name=key)
@@ -172,22 +184,34 @@ def find_or_create_tags(db: Session, names: Iterable[str]) -> list[Tag]:
     return list(found.values())
 
 
-def visible_tags(db: Session, actor: Actor) -> list[Tag]:
-    """List the tags on candidates that this person may open.
+def visible_tags(db: Session, actor: Actor) -> list[TagCount]:
+    """List the tags on candidates that this person may open, and how many of those have each.
 
     Args:
         db: The current transaction.
         actor: The signed-in person.
 
     Returns:
-        Tags by name. The name of a tag can itself be private, so others are left out.
+        Tags by name. A tag, or how often it is used, can itself be private, so what this person
+        may not open is left out. Like ordinary lists, the number leaves out the holding area.
     """
+    # Counted before the names are joined, which keeps this quick with many thousands of tags.
     used = (
-        select(CandidateTag.tag_id)
+        select(
+            CandidateTag.tag_id,
+            func.count().filter(actor.sees(held=False)).label("candidates"),
+        )
         .join(Candidate, Candidate.id == CandidateTag.candidate_id)
-        .where(actor.sees())
+        .where(actor.sees(), Candidate.merged_into_id.is_(None))
+        .group_by(CandidateTag.tag_id)
+        .subquery()
     )
-    return list(db.scalars(select(Tag).where(Tag.id.in_(used)).order_by(Tag.normalized_name)))
+    rows = db.execute(
+        select(Tag.id, Tag.name, used.c.candidates)
+        .join(used, used.c.tag_id == Tag.id)
+        .order_by(Tag.normalized_name)
+    )
+    return [TagCount(id=row.id, name=row.name, candidates=row.candidates) for row in rows]
 
 
 def delete_tag(db: Session, actor: Actor, tag_id: UUID) -> None:
@@ -207,9 +231,7 @@ def delete_tag(db: Session, actor: Actor, tag_id: UUID) -> None:
     if tag is None:
         raise NotFoundError("That tag does not exist.")
     name = tag.name
-    mine = select(Candidate.id).where(
-        or_(Candidate.owner_id == actor.user.id, Candidate.sharing == Sharing.EDIT)
-    )
+    mine = select(Candidate.id).where(actor.edits())
     changed = set(
         db.scalars(
             delete(CandidateTag)

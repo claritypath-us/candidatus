@@ -6,6 +6,7 @@ server:
   public_url: ${CANDIDATUS_PUBLIC_URL:-http://127.0.0.1:8021}   # Google sends people back here
   base_path: /candidatus
   static_dir: null            # Vite serves the pages in development
+  api_docs: true
 database:
   url: ${CANDIDATUS_DATABASE_URL:-postgresql+psycopg://candidatus@127.0.0.1:5432/candidatus}
   password_file: ${CANDIDATUS_DATABASE_PASSWORD_FILE:-../secrets/db_password}

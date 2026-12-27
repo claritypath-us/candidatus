@@ -4,8 +4,10 @@
   import { day, partial, period } from '../format';
   import { career, contact, employees, options, relationship, relocation, revenue, term as termNames } from '../labels';
   import Confirm from '../parts/Confirm.svelte';
+  import Dialog from '../parts/Dialog.svelte';
+  import Words from '../parts/Words.svelte';
   import { go, refine } from '../route.svelte';
-  import { app, attempt, can } from '../state.svelte';
+  import { app, attempt, can, loadLists, tagsInUse } from '../state.svelte';
   import CandidateForm from './CandidateForm.svelte';
   import EducationForm from './EducationForm.svelte';
   import History from './History.svelte';
@@ -25,6 +27,16 @@
   let form = $state<{ kind: 'job'; row?: Job } | { kind: 'school'; row?: School } | null>(null);
   let asking = $state<'archive' | 'erase' | { path: string; name: string } | { resume: string; name: string } | { merge: string; name: string } | null>(null);
 
+  /** The tags while they are being changed. */
+  let tagging = $state<string[] | null>(null);
+  let busy = $state(false);
+
+  const saveTags = async (event: SubmitEvent) => {
+    event.preventDefault();
+    busy = true;
+    if (await attempt(async () => { person = await api.patch<Person>(`/candidates/${id}`, { tags: tagging }); await loadLists(); }, 'Tags saved.')) tagging = null;
+    busy = false;
+  };
   const load = async () => {
     try { [person, resumes] = await Promise.all([api.get<Person>(`/candidates/${id}`), api.get<Schemas['DocumentOut'][]>(`/candidates/${id}/documents`)]); if (person.id !== id) refine(`/candidate/${person.id}`); }
     catch (error) { problem = message(error); }
@@ -88,6 +100,7 @@
       {:else}<span class="chip">{relationship[person.relationship_status]}</span>{/if}
       {#if person.archived_at}<span class="chip bg-[#e8e8e8]! text-muted!">Archived {day(person.archived_at)}</span>{/if}
       {#each person.tags as tag (tag.id)}<a class="chip min-h-11 hover:underline" href="#/candidates?tag={tag.id}">#{tag.name}</a>{/each}
+      {#if person.can_edit}<button type="button" class="btn-quiet" onclick={() => (tagging = person?.tags.map((tag) => tag.name) ?? [])}>{person.tags.length ? 'Change tags' : 'Add tags'}</button>{/if}
     </div>
     {#if person.relationship_status === 'do_not_contact'}<p class="error mt-3 font-medium">Do not contact this person.</p>{/if}
   </header>
@@ -201,3 +214,11 @@
 {:else if asking && 'resume' in asking}<Confirm title="Remove this resume?" text="{asking.name} will be deleted for good. The details already on the profile stay." action="Remove" onyes={yes} onclose={() => (asking = null)} />
 {:else if asking && 'merge' in asking}<Confirm title="Undo this merge?" text="{asking.name} becomes a separate profile again, with the notes, contact and resumes it brought. Anything you added since then stays here." action="Undo merge" onyes={yes} onclose={() => (asking = null)} />
 {:else if asking}<Confirm title="Remove this entry?" text="{asking.name} will be removed from the profile. The history keeps a copy." action="Remove" onyes={yes} onclose={() => (asking = null)} />{/if}
+{#if tagging}
+  <Dialog title="Tags" onclose={() => (tagging = null)}>
+    <form onsubmit={saveTags} class="space-y-5">
+      <Words label="Tags" bind:values={tagging} suggestions={tagsInUse()} hint="As many as you like. The number shows how many candidates have a tag." />
+      <button class="btn" disabled={busy}>Save tags</button>
+    </form>
+  </Dialog>
+{/if}

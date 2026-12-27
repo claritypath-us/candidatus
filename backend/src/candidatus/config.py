@@ -29,6 +29,7 @@ class ServerSettings(_Section):
     public_url: str = Field(description="Where browsers reach the app, without its path.")
     base_path: str = Field(pattern=r"^/[\w-]+$")
     static_dir: Path | None
+    api_docs: bool = Field(description="Serve the interactive API pages.")
 
 
 class DatabaseSettings(_Section):

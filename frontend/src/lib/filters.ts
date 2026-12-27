@@ -4,7 +4,7 @@ import type { Schemas } from './api';
 export interface Filters {
   q: string; about: string; title: string; past_titles: boolean; employer: string; location: string; education: string;
   status: Schemas['Relationship'][]; term: string[]; tag: string[]; owner: string; min_years: string;
-  scope: '' | 'mine' | 'shared'; board: boolean; ma: boolean; added_from: string; added_to: string;
+  scope: '' | 'mine' | 'shared' | 'held'; group: string; board: boolean; ma: boolean; added_from: string; added_to: string;
   contacted_since: string; not_contacted_since: string; hide_archived: boolean; sort: string;
 }
 
@@ -12,7 +12,7 @@ export interface Filters {
 export function blank(): Filters {
   return {
     q: '', about: '', title: '', past_titles: true, employer: '', location: '', education: '',
-    status: [], term: [], tag: [], owner: '', min_years: '', scope: '', board: false, ma: false,
+    status: [], term: [], tag: [], owner: '', min_years: '', scope: '', group: '', board: false, ma: false,
     added_from: '', added_to: '', contacted_since: '', not_contacted_since: '', hide_archived: false, sort: '',
   };
 }
@@ -62,5 +62,5 @@ export function body(filters: Filters): Record<string, unknown> {
 
 /** Counts the filters in use, not counting the search words, whose they are, and sorting. */
 export function count(filters: Filters): number {
-  return Object.keys(body({ ...filters, q: '', scope: '', sort: '' })).length;
+  return Object.keys(body({ ...filters, q: '', scope: '', group: '', sort: '' })).length;
 }

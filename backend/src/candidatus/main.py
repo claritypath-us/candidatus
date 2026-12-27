@@ -125,8 +125,9 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="CANDIDATUS",
         description="Private candidate database for executive recruiters.",
-        version="0.4.0",
+        version="0.5.0",
         lifespan=_lifespan,
+        openapi_url="/openapi.json" if settings.server.api_docs else None,
         responses={"4XX": {"model": Problem, "description": "What went wrong"}},
     )
     app.middleware("http")(_guard)

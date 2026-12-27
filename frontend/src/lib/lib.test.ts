@@ -49,9 +49,9 @@ describe('timeline', () => {
 
 describe('filters', () => {
   it('survive the address and a saved search', () => {
-    const saved = { q: 'cfo', about: null, past_titles: true, min_years: 10, status: ['active'], term: [], tag: [], board: true, scope: 'mine' } as unknown as Schemas['CandidateFilters'];
+    const saved = { q: 'cfo', about: null, past_titles: true, min_years: 10, status: ['active'], term: [], tag: [], board: true, scope: 'mine', group: 'g' } as unknown as Schemas['CandidateFilters'];
     const filters = fill(saved);
-    expect(filters).toEqual({ ...blank(), q: 'cfo', min_years: '10', status: ['active'], board: true, scope: 'mine' });
+    expect(filters).toEqual({ ...blank(), q: 'cfo', min_years: '10', status: ['active'], board: true, scope: 'mine', group: 'g' });
     expect(read(write(filters))).toEqual(filters);
     expect(count(filters)).toBe(3); // Not the words, nor whose they are.
   });

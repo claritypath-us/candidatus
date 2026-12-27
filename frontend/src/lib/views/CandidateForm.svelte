@@ -7,7 +7,7 @@
   import Terms from '../parts/Terms.svelte';
   import Words from '../parts/Words.svelte';
   import { go } from '../route.svelte';
-  import { app, attempt, loadLists } from '../state.svelte';
+  import { app, attempt, loadLists, myGroups, tagsInUse } from '../state.svelte';
 
   /** Adds a candidate by hand, edits one, or checks what was read from a resume (`review`). */
   interface Review { draft: Schemas['ResumeDraft']; save: (values: object) => Promise<Schemas['CandidateOut']>; entries: Snippet; cancel: string; next?: () => Promise<string> }
@@ -45,6 +45,8 @@
     busy = false;
   };
   const guard = (event: BeforeUnloadEvent) => { if (!saved && (note || Object.keys(changes()).length)) event.preventDefault(); };
+  /** Who a new candidate is shared with from the start, if anyone. */
+  const audience = $derived(app.me?.default_sharing === 'private' ? '' : app.me?.default_group_id ? myGroups().find((group) => group.id === app.me?.default_group_id)?.name : 'everyone here');
 </script>
 
 <svelte:window onbeforeunload={guard} />
@@ -120,14 +122,14 @@
         <Terms {label} {kind} bind:values={() => form.term_ids.filter((id) => own.includes(id)), (ids) => (form.term_ids = [...form.term_ids.filter((id) => !own.includes(id)), ...ids])} />
       {/each}
     </div>
-    <Words label="Skills" bind:values={form.skills} suggestions={app.terms.filter((term) => term.kind === 'skill' && term.is_active).map((term) => term.name)} />
+    <Words label="Skills" bind:values={form.skills} suggestions={app.terms.filter((term) => term.kind === 'skill' && term.is_active).map((term) => ({ name: term.name }))} />
   </section>
 
   <section class="panel space-y-5">
     <h2>Your records</h2>
-    <Words label="Tags" bind:values={form.tags} suggestions={app.tags.map((tag) => tag.name)} />
+    <Words label="Tags" bind:values={form.tags} suggestions={tagsInUse()} />
     <label class="field"><span>Source</span><input bind:value={form.source} maxlength="300" placeholder="Referral, conference, application…" autocomplete="off" /></label>
-    {#if !person}<p class="hint">{app.me?.default_sharing === 'private' ? 'Only you will see this candidate. You can share the profile once it is saved.' : 'This candidate will be shared with everyone here, as you chose in Settings.'}</p>{/if}
+    {#if !person}<p class="hint">{!audience ? 'Only you will see this candidate. You can share the profile once it is saved.' : `This candidate will be shared with ${audience}, as you chose in Settings.`}</p>{/if}
     {#if !person && !review}<label class="field"><span>First note</span><textarea bind:value={note} maxlength="20000"></textarea></label>{/if}
   </section>
 

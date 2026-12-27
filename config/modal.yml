@@ -1,0 +1,47 @@
+# Modal: the API only. The pages are on GitHub Pages, and claritypath.us puts the two together.
+# Its secret `candidatus` holds the variables without a default. See docs/DEPLOYMENT.md.
+environment: modal
+server:
+  host: 127.0.0.1
+  port: 8020
+  public_url: ${CANDIDATUS_PUBLIC_URL:-https://claritypath.us}   # Google sends people back here
+  base_path: /candidatus
+  static_dir: null            # the pages are elsewhere
+  api_docs: false
+database:
+  url: ${CANDIDATUS_DATABASE_URL}
+  password_file: ${CANDIDATUS_DATABASE_PASSWORD_FILE:-}
+  pool_size: ${CANDIDATUS_DATABASE_POOL_SIZE:-5}
+  # Set to false behind a transaction pooler such as Supabase's (port 6543).
+  prepared_statements: ${CANDIDATUS_DATABASE_PREPARED_STATEMENTS:-true}
+auth:
+  cookie_name: candidatus_session
+  # Set to true wherever the app is served over HTTPS.
+  cookie_secure: ${CANDIDATUS_COOKIE_SECURE:-true}
+  idle_hours: 12
+  max_days: 7
+  link_minutes: 60            # one-time links from `candidatus sign-in-link`
+  google:                     # an empty id or secret is read from the vault
+    authorize_url: https://accounts.google.com/o/oauth2/v2/auth
+    token_url: https://oauth2.googleapis.com/token
+    client_id: ${CANDIDATUS_GOOGLE_CLIENT_ID:-}
+    client_secret: ${CANDIDATUS_GOOGLE_CLIENT_SECRET:-}
+    client_id_key: GOOGLE_CLIENT_ID
+    client_secret_key: GOOGLE_CLIENT_SECRET
+search:
+  language: english
+  page_size: 25
+  max_page_size: 100
+export:
+  max_rows: 50000
+resumes:
+  worker: false               # a second function reads resumes, see deploy/modal_app.py
+  max_megabytes: 15
+  max_pages: 30
+  max_attempts: 3             # stop retrying a file that keeps crashing the reader
+imports:
+  max_zip_megabytes: 500
+  max_files: 2000             # per ZIP archive
+  max_rows: 5000              # per spreadsheet
+logging:
+  level: INFO

@@ -8,10 +8,16 @@
 - **Sessions**: random cookie, HttpOnly and SameSite=Strict; only its hash is stored. Ends after 12
   idle hours or 7 days, and when access is turned off.
 - **Ownership**: a candidate belongs to whoever added it, and only they can open it until they share
-  it, to look or to edit. Administrators are no exception: they see how many private candidates
-  someone has, not who. Sharing covers the whole profile, with notes, contact details and resumes.
-- **People who leave**: once their access is off, an administrator can give their candidates to someone,
-  themselves included, and can then open them. Every candidate's history records it.
+  it with a group or with everyone, to look or to edit. Administrators are no exception: they see how
+  many private candidates someone has, not who. Sharing covers the whole profile, with notes, contact
+  details and resumes.
+- **Groups**: only administrators make groups and choose members, and only members see what is shared
+  with one. An administrator could make themselves a member; the change log records it.
+- **People who leave**: turning someone's access off moves everything they own, unchecked resumes
+  included, to the holding area, where only administrators can open it, even if it was shared. They can
+  give it to someone, all or in part. Every candidate's history records it. Turning access on again
+  before that gives it back.
+- **Tags** show how many candidates have them, counting only those the person may open.
 - **Duplicates with a private record of someone else** are not mentioned to anyone.
 - **Changes from other websites** are refused by checking the Origin header.
 - **Pages** load nothing from other sites. The service worker never stores candidate data.
@@ -31,7 +37,7 @@
 
 What a role may do, with own candidates and those shared for it:
 
-| Role | Edit, add resumes | Restricted notes | Archive, export, lists | People, AI, erase shared ones |
+| Role | Edit, add resumes | Restricted notes | Archive, export, lists | People, groups, holding area, AI, erase shared ones |
 |---|---|---|---|---|
 | Administrator | ✓ | ✓ | ✓ | ✓ |
 | Recruiter | ✓ | ✓ | ✓ | |
@@ -42,5 +48,6 @@ Owners can always erase their own candidates. Two-step sign-in is up to each Goo
 
 Not built yet: retention rules, malware scanning of uploads.
 
-**Before putting it on the internet**: serve it over HTTPS, set `CANDIDATUS_COOKIE_SECURE=true`,
-set `CANDIDATUS_PUBLIC_URL`, and turn off or protect `/docs`.
+**On the internet**: `config/modal.yml` uses secure cookies, turns off `/docs` and accepts changes only
+from pages on `CANDIDATUS_PUBLIC_URL`. Every app under claritypath.us shares one address, so a hole in any
+of them could act for someone who is signed in here. A subdomain of its own would prevent that.

@@ -10,7 +10,7 @@
   let name = $state('');
   let parent = $state('');
   let editing = $state<{ id: string; name: string } | null>(null);
-  let removing = $state<Schemas['TagOut'] | null>(null);
+  let removing = $state<Schemas['TagCount'] | null>(null);
 
   const entries = $derived(app.terms.filter((term) => term.kind === kind));
   const tops = $derived(entries.filter((term) => !term.parent_id));
@@ -53,7 +53,7 @@
   <p class="hint">Hiding an entry keeps it on candidates who already have it.</p>
   {#if app.tags.length}
     <h3>Tags</h3>
-    <ul class="flex flex-wrap gap-2">{#each app.tags as tag (tag.id)}<li class="chip pr-0!">{tag.name}<button type="button" class="grid size-11 place-items-center" aria-label="Delete tag {tag.name}" onclick={() => (removing = tag)}>×</button></li>{/each}</ul>
+    <ul class="flex max-h-96 flex-wrap gap-2 overflow-y-auto">{#each app.tags as tag (tag.id)}<li class="chip pr-0!">{tag.name} ({tag.candidates.toLocaleString()})<button type="button" class="grid size-11 place-items-center" aria-label="Delete tag {tag.name}" onclick={() => (removing = tag)}>×</button></li>{/each}</ul>
   {/if}
 </section>
 

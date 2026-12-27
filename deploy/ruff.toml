@@ -1,0 +1,5 @@
+# Modal imports this file on the computer that deploys it, where the app is not installed.
+extend = "../backend/pyproject.toml"
+
+[lint]
+extend-ignore = ["PLC0415", "ANN401"]

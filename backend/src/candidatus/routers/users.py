@@ -9,7 +9,7 @@ from candidatus import schemas
 from candidatus.access import Permission
 from candidatus.deps import Db, Me
 from candidatus.models import User
-from candidatus.services import auth, sharing
+from candidatus.services import auth, groups, sharing
 
 router = APIRouter(tags=["People"])
 
@@ -41,6 +41,36 @@ def update_user(db: Db, actor: Me, user_id: UUID, data: schemas.UserUpdate) -> s
 
 
 @router.post("/users/{user_id}/hand-over")
-def hand_over(db: Db, actor: Me, user_id: UUID, data: schemas.OwnerIn) -> schemas.HandedOver:
+def hand_over(db: Db, actor: Me, user_id: UUID, data: schemas.OwnerIn) -> schemas.Changed:
     """Give all candidates of someone whose access is off to someone else."""
-    return schemas.HandedOver(candidates=sharing.hand_over(db, actor, user_id, data.owner_id))
+    return schemas.Changed(candidates=sharing.hand_over(db, actor, user_id, data.owner_id))
+
+
+@router.get("/holding")
+def get_holding(db: Db, actor: Me) -> list[schemas.Held]:
+    """What people whose access is off still own. Administrators only."""
+    return sharing.holding(db, actor)
+
+
+@router.get("/groups")
+def list_groups(db: Db, actor: Me) -> list[schemas.GroupOut]:
+    """Your groups and who is in them; every group for administrators."""
+    return groups.listed(db, actor)
+
+
+@router.post("/groups", status_code=201)
+def create_group(db: Db, actor: Me, data: schemas.GroupIn) -> schemas.GroupOut:
+    """Create a group. Administrators only."""
+    return groups.save(db, actor, data)
+
+
+@router.put("/groups/{group_id}")
+def update_group(db: Db, actor: Me, group_id: UUID, data: schemas.GroupIn) -> schemas.GroupOut:
+    """Replace the name and members of a group. Administrators only."""
+    return groups.save(db, actor, data, group_id)
+
+
+@router.delete("/groups/{group_id}", status_code=204)
+def remove_group(db: Db, actor: Me, group_id: UUID) -> None:
+    """Delete a group. Candidates stay with their owners. Administrators only."""
+    groups.remove(db, actor, group_id)

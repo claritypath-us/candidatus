@@ -34,7 +34,7 @@ def summary(db: Session, actor: Actor) -> Dashboard:
             func.count().filter(Candidate.archived_at.is_not(None)),
         )
         .select_from(Candidate)
-        .where(Candidate.merged_into_id.is_(None), actor.sees())
+        .where(Candidate.merged_into_id.is_(None), actor.sees(held=False))
     ).one()
     waiting = db.scalar(
         select(func.count())
@@ -47,7 +47,7 @@ def summary(db: Session, actor: Actor) -> Dashboard:
         .where(
             CandidateView.user_id == actor.user.id,
             Candidate.merged_into_id.is_(None),
-            actor.sees(),
+            actor.sees(held=False),
         )
         .order_by(CandidateView.viewed_at.desc())
         .limit(_LIST_SIZE)
@@ -55,7 +55,7 @@ def summary(db: Session, actor: Actor) -> Dashboard:
     changes = (
         select(AuditEntry, Candidate.display_name)
         .join(Candidate, Candidate.id == AuditEntry.candidate_id)
-        .where(actor.sees())
+        .where(actor.sees(held=False))
         .options(joinedload(AuditEntry.user))
         .order_by(AuditEntry.at.desc())
         .limit(_LIST_SIZE)
