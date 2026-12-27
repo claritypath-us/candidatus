@@ -1,9 +1,9 @@
 # Status
 
-**Milestones 0 to 5 are done, with Google sign-in, sharing, groups and a holding area. Next: hosting on
-GitHub Pages, Modal and Neon (ready, not deployed), then milestone 6 (search assignments).**
+**Milestones 0 to 5 are done, with Google sign-in, sharing, groups and a holding area. Online at
+claritypath.us/candidatus since 2026-12-27. Next: milestone 6 (search assignments).**
 
-Checked on 2026-12-26; commands are in `docs/TESTING.md`.
+Checked on 2026-12-26, the back end again on 2026-12-27 with PostgreSQL 18, which Neon runs; commands are in `docs/TESTING.md`.
 
 | Check | Result |
 |---|---|
@@ -11,6 +11,9 @@ Checked on 2026-12-26; commands are in `docs/TESTING.md`.
 | Front-end unit tests | 16 passed |
 | Browser tests: first sign-in to erasing; resume to profile; ZIP, spreadsheet and merging; Google, sharing and search; groups, tags, transfers and leavers | 5 passed |
 | Lint, types, migration check, image build | Clean |
+
+Online, checked on 2026-12-27: the sign-in page loads, the API answers and refuses people who are not
+signed in, sign-in leads to Google with the right return address, and the resume reader starts.
 
 ## Not built yet
 
@@ -22,7 +25,7 @@ Milestones 6 and 7, and the owner's requests for Google Drive and an auto-approv
 - A large batch has not been read by a real model yet. One resume took 33 to 72 seconds with the
   local model, so 500 would take 5 to 10 hours; cloud providers read four at a time.
 - Every resume in a batch is checked by a person; there is no "approve all".
-- Google sign-in has been tested only against a stand-in for Google.
+- The automated tests use a stand-in for Google. Signing in with the real one works on this machine.
 - Search by meaning was tried on DeepInfra with 8 invented people: the right one came first in all 7
   searches. The cut-off (`embedder` in `config/ai.yml`) may need tuning with real profiles.
 - DeepInfra has read one invented resume; no other cloud provider has been tried with a real key.
@@ -32,5 +35,5 @@ Milestones 6 and 7, and the owner's requests for Google Drive and an auto-approv
 - OCR reads English only. Older Word files (.doc), .xls and RTF must be saved in a newer format first.
 - Corrections in a review are lost if you leave before saving; the resume and its draft stay.
 - Changing the search language in config needs every candidate's search text rebuilt.
-- The hosted setup is tested here only in parts: requests behind claritypath.us and the reader that
-  starts on demand. Nothing has run on Modal or Neon yet.
+- Online, nobody has yet finished signing in with Google or had a resume read.
+- Backups run only when someone starts them.

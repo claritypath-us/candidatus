@@ -7,9 +7,21 @@ later.
 Upload a resume and the profile is filled in for you to check. The app also covers notes, history,
 search and export. Old resumes come in by ZIP, people by spreadsheet, and duplicates can be merged.
 People sign in with Google. Every candidate belongs to whoever added it and is private until they
-share it. Search assignments come next; see [STATUS.md](STATUS.md).
+share it with a group or with everyone. Candidates can be given to a colleague and carry any
+number of tags. When someone leaves, theirs go to a holding area for administrators. Search
+assignments come next; see [STATUS.md](STATUS.md).
 
-## Start it
+## Where it runs
+
+| | Address | Data |
+|---|---|---|
+| Online | <https://claritypath.us/candidatus/> | Neon |
+| This machine | <http://127.0.0.1:8020/candidatus/> | The shared Postgres container |
+
+The two are separate: nothing added in one shows up in the other. How the online one is put together, and
+how to update it, is in [Deployment](docs/DEPLOYMENT.md).
+
+## Start it on this machine
 
 You need Docker, `uv`, and the shared Postgres container.
 
@@ -32,14 +44,16 @@ Needs the key vault, as in "AI providers" below.
 1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), pick or create a
    project and fill in the consent screen: audience "External", scopes `openid` and `email`. While it
    is in "Testing", add everyone as a test user, or publish it.
-2. Create a client of type "Web application" with this authorized redirect URI:
+2. Create a client of type "Web application" with these authorized redirect URIs. They must match exactly;
+   Google answers `redirect_uri_mismatch` otherwise, and `localhost` is not the same as `127.0.0.1`.
    `http://127.0.0.1:8020/candidatus/api/v1/auth/google/callback`
+   `https://claritypath.us/candidatus/api/v1/auth/google/callback`
 3. Add its id and secret as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to
    `worker/secrets/candidatus.secrets.csv` in `~/codebox/claritypath/vault`, and publish with
    `npm run deploy`.
 4. Reload the sign-in page after a minute. Invite others in Settings; only invited addresses get in.
 
-On another address, set `CANDIDATUS_PUBLIC_URL` and register the redirect URI for that address.
+For any other address, set `CANDIDATUS_PUBLIC_URL` and register the redirect URI for that address.
 
 ## AI providers
 

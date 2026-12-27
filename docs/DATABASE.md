@@ -1,6 +1,6 @@
 # Database
 
-PostgreSQL 15 or later with `vector` and `pg_trgm`. Tables are defined in
+PostgreSQL 15 or later (15 on this machine, 18 at Neon) with `vector` and `pg_trgm`. Tables are defined in
 `backend/src/candidatus/models.py`; ids are UUIDs and times are UTC.
 
 | Table | Holds |
@@ -42,4 +42,5 @@ command.revision(c, "what changed", autogenerate=True, rev_id="0007")'
 uv run candidatus migrate
 ```
 
-Read the generated file before running it. The container migrates when it starts.
+Read the generated file before running it. The container migrates when it starts; Neon is migrated by
+hand (`docs/DEPLOYMENT.md`).

@@ -6,8 +6,8 @@ AI reads resumes and search questions; it never saves anything. A person approve
 upload → waiting in line → text (own text, or OCR) → AI draft → checks → a person approves → saved
 ```
 
-- **Line**: the `documents` table. One background thread reads one resume at a time and carries on
-  after a restart. After three crashes on one file it stops trying.
+- **Line**: the `documents` table. A background reader takes one resume at a time, or as many as
+  `parallel` in `config/ai.yml` allows, and carries on after a restart. Online it starts when resumes wait. After three crashes on one file it stops trying.
 - **Text** (`services/reading.py`): PDFium for PDFs, Tesseract for scans and photos (English), and the
   XML inside DOCX files.
 - **Draft** (`services/parsing.py`): the model gets numbered lines and answers with line numbers for

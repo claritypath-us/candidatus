@@ -1,13 +1,22 @@
 # Architecture
 
-One FastAPI app serves the API and the built Svelte pages. PostgreSQL holds everything. The app
-keeps no state of its own, so it can restart or move. Run one copy: on starting, it puts resumes
-that were being read back in line.
+A FastAPI app serves the API; the pages are built Svelte. PostgreSQL holds everything. The app keeps no
+state of its own, so it can restart or move.
 
 ```
 browser ── /candidatus/          pages (frontend/dist)
         └─ /candidatus/api/v1/   routers → services → PostgreSQL
 ```
+
+| | This machine | Online |
+|---|---|---|
+| Pages | The same FastAPI app | GitHub Pages |
+| API | Docker, one copy | Modal, up to two copies, none when nobody visits (`hosted.py`) |
+| Resume reader | Threads inside the app | Its own Modal function, one at a time, started when resumes wait |
+| Database | Shared Postgres container | Neon |
+| Address | `127.0.0.1:8020` | claritypath.us; a Cloudflare worker joins pages and API |
+
+Only one reader may run: on starting, it puts resumes that were being read back in line.
 
 | Path | What it holds |
 |---|---|
@@ -15,6 +24,7 @@ browser ── /candidatus/          pages (frontend/dist)
 | `backend/src/candidatus/routers` | Endpoints: validate, check the session, call a service |
 | `backend/src/candidatus/services` | Rules and queries; no HTTP |
 | `backend/src/candidatus/schemas.py` | API contracts; the front end's types are generated from them |
+| `deploy/modal_app.py` | The Modal functions |
 | `frontend/src/lib/views`, `parts` | Screens and shared pieces |
 
 ## Decisions
@@ -28,9 +38,10 @@ browser ── /candidatus/          pages (frontend/dist)
   fills in vectors after each change, so saving never waits for the AI.
 - **A question becomes filters that a person can see and change.** Filters the question does not state
   are dropped in code (`services/questions.py`), because every filter must match.
-- **Who may open what is decided in one place**, `Actor` in `access.py`.
+- **Who may open what is decided in one place**, `Actor` in `access.py`: owners, groups, everyone, and
+  administrators for the holding area. "Held" is worked out from the owner's access, never stored.
 - **The address holds the search**, so Back, reload and bookmarks work.
-- **Resumes are read by a thread inside the app** (`worker.py`), with the line in PostgreSQL. No
+- **Resumes are read in the background** (`worker.py`), with the line in PostgreSQL. No
   database connection is held while the AI works.
 - **Batches use the same line as single resumes**, which go first. One thread per resume that the
   chosen AI may read at once (`parallel` in `config/ai.yml`); only the first adds spreadsheet rows, so
@@ -39,4 +50,4 @@ browser ── /candidatus/          pages (frontend/dist)
   copies share a MinHash fingerprint. The app only flags them; a person decides.
 - **A merge copies details and moves notes, contact and resumes.** The other record stays unchanged
   and hidden, so nothing is lost and the merge can be undone.
-- **Its own database on the shared Postgres server**, with a login that can reach nothing else there.
+- **On this machine, its own database on the shared Postgres server**, with a login that can reach nothing else there.

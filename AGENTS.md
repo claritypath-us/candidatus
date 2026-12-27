@@ -7,11 +7,13 @@ Progress: `STATUS.md`; update it with every milestone.
 ## Exceptions to the defaults
 
 - Svelte, not React (matches TAXFLOW and DOWHEN).
-- GitHub Pages holds only the pages. The API needs a server: Docker here, Modal when hosted
+- GitHub Pages holds only the pages. The API needs a server: Docker here, Modal online
   (`deploy/modal_app.py`, `docs/DEPLOYMENT.md`). Browsers must see both on one address.
 
 ## Rules for changes
 
+- The GitHub repo is public and is a cleaned copy. Never push this history to it; see "Public repo" in
+  `docs/DEPLOYMENT.md`.
 - Environment variables start with `CANDIDATUS_`. The shell exports a `DATABASE_URL` that belongs
   to another project; never read it.
 - Candidate data never leaves the server without a person asking: no third-party scripts, fonts or

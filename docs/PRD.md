@@ -13,7 +13,7 @@ differs on purpose.
 | Separate skill, industry and function tables | One `terms` list and `candidate_terms` | Same behaviour, one screen to manage them. |
 | Email and password | Google sign-in for invited addresses; links from the command line as a fallback | Owner's decision; no passwords to keep. |
 | Everyone sees every candidate | Private to the owner until shared with a group or everyone; a leaver's go to a holding area for administrators | Owner's decision. |
-| Redis job queue | The `documents` table is the queue | Nothing extra to run, and it moves to Modal or Supabase. |
+| Redis job queue | The `documents` table is the queue | Nothing extra to run, and it works the same on Modal. |
 | Files in a storage folder or S3 | In PostgreSQL (`document_files`) | One backup holds everything, and erasing a person erases their files. Revisit above about 10,000 resumes. |
 | PyMuPDF, OCRmyPDF | PDFium, Tesseract | PyMuPDF's AGPL licence; no system packages needed. |
 | Confidence score per field | "Not in the resume" marks and a list of unused lines | A model's own score is not a real probability. |
@@ -21,6 +21,7 @@ differs on purpose.
 | Document types | Everything uploaded is treated as a resume | No other kinds are needed yet. |
 | `/documents/bulk-upload` | `/imports/{id}/files`, one file or ZIP per request | Progress is real, and one bad file cannot fail the rest. |
 
-Decisions by the owner: runs in Docker on this machine now and may move to Modal or Supabase; a resume is
+Decisions by the owner: online with GitHub Pages, Modal and Neon at claritypath.us/candidatus,
+and in Docker on this machine; only administrators make groups; a resume is
 the default way to add a candidate, typing is the exception; AI uses DeepInfra once a key is set and
 this machine otherwise, with a list of providers and models to choose from.

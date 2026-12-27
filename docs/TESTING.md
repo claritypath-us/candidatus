@@ -10,9 +10,12 @@ cd frontend && npm run check && npm test && npm run e2e
 - Resume tests use invented resumes (`tests/samples.py`) and a stand-in for the AI model.
 - The browser tests build the pages, start the app on port 8022 with an empty schema, and follow a
   recruiter from the first sign-in to erasing a candidate, from a resume to a saved profile, and from a ZIP and a
-  spreadsheet to merged profiles, and from an invitation through Google to shared candidates and
-  searches. Screenshots go to
+  spreadsheet to merged profiles, from an invitation through Google to shared candidates and searches, and
+  through groups, tags, transfers and someone leaving. Screenshots go to
   `frontend/test-results/screens`.
+- To test on another PostgreSQL version, start it in a container of its own with a database
+  `candidatus_test` and both extensions, and set `CANDIDATUS_TEST_DATABASE_URL`. Neon runs 18; all
+  back-end tests passed on it on 2026-12-27.
 
 Search speed, measured on 2026-12-26 with 50,000 generated candidates, 150,000 jobs and 100,000
 contacts on this machine: 17 to 396 ms per search (target: 2 seconds). Since milestone 5, with 2,000 generated

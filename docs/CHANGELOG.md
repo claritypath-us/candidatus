@@ -1,5 +1,10 @@
 # Changes
 
+## Online (2026-12-27)
+
+- Version 0.5.0 runs at claritypath.us/candidatus, with the pages on GitHub Pages, the API on Modal and
+  the data in Neon. It started empty.
+
 ## 0.5.0 (2026-12-26)
 
 - Groups: administrators choose who is in one, and owners share candidates with the groups they are in,

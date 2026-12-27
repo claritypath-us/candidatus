@@ -8,43 +8,69 @@ See the README. The app listens on `127.0.0.1:8020` only. After an update:
 ## Backup and restore
 
 ```zsh
-./scripts/backup.zsh                      # writes backups/candidatus-<time>.dump
+./scripts/backup.zsh                      # this machine: backups/candidatus-<time>.dump
+./scripts/backup-neon.zsh                 # online: backups/candidatus-neon-<time>.dump
 ./scripts/restore.zsh backups/<file>      # replaces the current data; asks first
 ```
+
+`restore.zsh` works on this machine only. An online backup needs PostgreSQL 18 to restore; restoring one
+into an empty server was tested on 2026-12-27. Nothing runs these by itself.
 
 Backups hold personal data and are not encrypted. Copy them somewhere private, off this machine.
 
 ## Hosted: GitHub Pages, Modal and Neon
 
-Written and tested in parts, not deployed yet.
+Online at <https://claritypath.us/candidatus/> since 2026-12-27.
 
 | Part | Where |
 |---|---|
-| Pages | GitHub Pages, by `.github/workflows/pages.yml` on every push to `main` |
+| Pages | GitHub Pages, by `.github/workflows/pages.yml` when a push to `main` changes `frontend/` |
 | API, and a reader that runs only while resumes wait | Modal, `deploy/modal_app.py` |
-| Database | Neon; it has `vector` and `pg_trgm` |
+| Database | Neon, PostgreSQL 18 with `vector` and `pg_trgm` |
 | One address for all of it | The worker in `../cloudflare/routes` |
 
 Everything must be on one address, because sign-in cookies do not cross to another. So the app works at
 `claritypath.us/candidatus/`, not at `claritypath-us.github.io/candidatus/`, which has no API.
 
+How it was set up:
+
 1. **Database**: copy the *direct* connection address from Neon (not the one with `-pooler`).
+   It is kept in edgevault as `NEON_DATABASE_URL`.
 2. **Secrets**: make a Modal secret named `candidatus` with `CANDIDATUS_DATABASE_URL`,
    `CANDIDATUS_VAULT_URL` and `CANDIDATUS_VAULT_TOKEN`. Google's id and secret, and the AI keys, are read
    from edgevault.
 3. **API**: `modal deploy deploy/modal_app.py`, then
    `modal run deploy/modal_app.py::manage --words "migrate"`.
 4. **First administrator**: the same with `--words "create-admin <address> '<name>'"`, which prints a link.
-5. **Pages**: push to `main`, with Pages set to deploy from GitHub Actions.
-6. **Address**: add two routes, `/candidatus` to the pages and `/candidatus/api` to the address that Modal
-   prints, plus `/candidatus/api`. The worker replaces every 404 with its own text; it must pass on
-   those of the API, which explain what is missing.
+5. **Pages**: set Pages to deploy from GitHub Actions, then run the workflow.
+6. **Address**: two entries in `../cloudflare/routes/routes.json`, `/candidatus` for the pages and
+   `/candidatus/api` for the address that Modal prints, plus `/candidatus/api`. The second has
+   `"pass_404": true`, so that the API's own messages get through. Then `wrangler deploy` in that folder;
+   it serves every claritypath.us app, so check the others afterwards.
 7. **Google**: add `https://claritypath.us/candidatus/api/v1/auth/google/callback` to the client.
 
-After an update, push, deploy, and run `migrate`. The app sleeps after five quiet minutes, so the first
-visit after that takes some seconds longer.
+The app sleeps after five quiet minutes, so the first visit after that takes about five seconds.
 
-To take existing data along, restore a backup into Neon before step 4.
+The database here and the one in Neon are separate. Only the administrator's account was copied.
 
 Uploads are held in `/tmp` while they arrive. In Docker that is memory, so a 500 MB ZIP needs that much
 free. Cloudflare's free plan refuses requests over 100 MB: split larger ZIP files there.
+
+### After an update
+
+1. If there is a new migration: `modal run deploy/modal_app.py::manage --words "migrate"`.
+2. `modal deploy deploy/modal_app.py` for the API.
+3. Publish to the public repo for the pages, as below.
+
+When the vault's address, this app's token or the Neon address changes, replace the Modal secret
+`candidatus` and deploy again.
+
+If something is wrong: `modal app logs candidatus`; `modal app rollback candidatus` for the API;
+`wrangler rollback` in `../cloudflare/routes` for the address. None of them undoes a migration.
+
+### Public repo
+
+`claritypath-us/candidatus` is public, because free Pages needs that. It is a cleaned copy of this
+repo's history, made with `git filter-repo`: without `requirements/`, which someone else wrote, and with
+GitHub's no-reply address on the commits. This repo has no remote on purpose. Never push it directly and
+never force a push; clean a fresh clone in the same way, and its commits follow on from the published ones.

@@ -48,6 +48,11 @@ Owners can always erase their own candidates. Two-step sign-in is up to each Goo
 
 Not built yet: retention rules, malware scanning of uploads.
 
-**On the internet**: `config/modal.yml` uses secure cookies, turns off `/docs` and accepts changes only
-from pages on `CANDIDATUS_PUBLIC_URL`. Every app under claritypath.us shares one address, so a hole in any
-of them could act for someone who is signed in here. A subdomain of its own would prevent that.
+**On the internet** (<https://claritypath.us/candidatus/>): candidate data is kept at Neon and passes
+through Cloudflare and Modal. `config/modal.yml` uses secure cookies, turns off `/docs` and accepts changes only
+from pages on `CANDIDATUS_PUBLIC_URL`. The pages' content policy also blocks the scripts that Cloudflare
+adds to every page. The code is public; secrets are only in edgevault and in Modal's secret `candidatus`.
+
+Every app under claritypath.us shares one address, so a hole in any
+of them could act for someone who is signed in here. A subdomain of its own would prevent that; the owner chose the
+shared address on 2026-12-26.
