@@ -21,9 +21,6 @@ def get_engine() -> Engine:
     url = make_url(settings.url)
     if url.drivername in {"postgres", "postgresql"}:  # As database hosts write it.
         url = url.set(drivername="postgresql+psycopg")
-    password = settings.password()
-    if password:
-        url = url.set(password=password)
     connect_args: dict[str, Any] = {}
     if not settings.prepared_statements:
         connect_args["prepare_threshold"] = None

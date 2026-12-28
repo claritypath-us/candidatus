@@ -15,7 +15,7 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # An administrator installs these once (scripts/init-db.zsh); this confirms they are there.
+    # An administrator installs these once, before the first migration; this confirms it.
     op.execute("CREATE EXTENSION IF NOT EXISTS pg_trgm")
     op.execute("CREATE EXTENSION IF NOT EXISTS vector")
     op.create_table(

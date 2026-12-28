@@ -1,4 +1,4 @@
-# Browser tests (`npm run e2e`): the built pages and a throwaway schema in candidatus_test.
+# Browser tests (`npm run e2e`): the built pages and a schema of their own in candidatus_test.
 environment: test
 server:
   host: 127.0.0.1
@@ -8,8 +8,7 @@ server:
   static_dir: ../frontend/dist
   api_docs: true
 database:
-  url: ${CANDIDATUS_TEST_DATABASE_URL:-postgresql+psycopg://candidatus@127.0.0.1:5432/candidatus_test?options=-csearch_path%3De2e,public}
-  password_file: ${CANDIDATUS_DATABASE_PASSWORD_FILE:-../secrets/db_password}
+  url: ${CANDIDATUS_TEST_DATABASE_URL}?options=-csearch_path%3D${CANDIDATUS_E2E_SCHEMA:-e2e},public
   pool_size: 5
   prepared_statements: true
 auth:

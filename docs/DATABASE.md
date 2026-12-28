@@ -1,6 +1,6 @@
 # Database
 
-PostgreSQL 15 or later (15 on this machine, 18 at Neon) with `vector` and `pg_trgm`. Tables are defined in
+PostgreSQL 18, at Neon and in the tests, with `vector` and `pg_trgm`. Tables are defined in
 `backend/src/candidatus/models.py`; ids are UUIDs and times are UTC.
 
 | Table | Holds |

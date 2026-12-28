@@ -5,10 +5,11 @@ import re
 
 # Each parallel worker gets its own schema, so tests cannot disturb each other.
 SCHEMA = f"test_{os.environ.get('PYTEST_XDIST_WORKER', 'main')}"
-SERVER = os.environ.get(
-    "CANDIDATUS_TEST_DATABASE_URL",
-    "postgresql+psycopg://candidatus@127.0.0.1:5432/candidatus_test",
-)
+SERVER = os.environ.get("CANDIDATUS_TEST_DATABASE_URL")
+if not SERVER:
+    raise SystemExit(
+        "Run the tests with a temporary database: ../scripts/with-db.zsh uv run pytest"
+    )
 os.environ["CANDIDATUS_ENV"] = "local"
 os.environ["CANDIDATUS_DATABASE_URL"] = (
     f"{SERVER}?options=-csearch_path%3D{SCHEMA},public%20-csynchronous_commit%3Doff"

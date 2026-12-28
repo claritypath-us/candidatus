@@ -1,22 +1,23 @@
 # Deployment
 
-## This machine
-
-See the README. The app listens on `127.0.0.1:8020` only. After an update:
-`docker compose up -d --build`; it migrates the database as it starts.
-
 ## Backup and restore
 
 ```zsh
-./scripts/backup.zsh                      # this machine: backups/candidatus-<time>.dump
-./scripts/backup-neon.zsh                 # online: backups/candidatus-neon-<time>.dump
-./scripts/restore.zsh backups/<file>      # replaces the current data; asks first
+./scripts/backup-neon.zsh                 # saves backups/candidatus-neon-<time>.dump
 ```
 
-`restore.zsh` works on this machine only. An online backup needs PostgreSQL 18 to restore; restoring one
-into an empty server was tested on 2026-12-27. Nothing runs these by itself.
+Nothing runs this by itself. Backups hold personal data and are not encrypted. Copy them somewhere private,
+off this machine.
 
-Backups hold personal data and are not encrypted. Copy them somewhere private, off this machine.
+To restore, make a new, empty database in Neon, put its direct address in the variable `TO`, and run:
+
+```zsh
+docker run --rm -i -e TO pgvector/pgvector:pg18 \
+  sh -c 'pg_restore --no-owner --no-privileges --exit-on-error -d "$TO"' < backups/<file>
+```
+
+Then point the app at it: `CANDIDATUS_DATABASE_URL` in the Modal secret and `NEON_DATABASE_URL` in edgevault.
+The command was tested on 2026-12-27 on an empty PostgreSQL 18 here, not yet on Neon itself.
 
 ## Hosted: GitHub Pages, Modal and Neon
 

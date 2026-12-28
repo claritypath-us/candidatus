@@ -7,8 +7,8 @@ Progress: `STATUS.md`; update it with every milestone.
 ## Exceptions to the defaults
 
 - Svelte, not React (matches TAXFLOW and DOWHEN).
-- GitHub Pages holds only the pages. The API needs a server: Docker here, Modal online
-  (`deploy/modal_app.py`, `docs/DEPLOYMENT.md`). Browsers must see both on one address.
+- Runs online only; there is no local installation. GitHub Pages holds only the pages, Modal runs the API
+  (`deploy/modal_app.py`, `docs/DEPLOYMENT.md`), Neon holds the data. Browsers must see both on one address.
 
 ## Rules for changes
 
@@ -40,4 +40,4 @@ Progress: `STATUS.md`; update it with every milestone.
 - After changing `schemas.py` or endpoints, run `npm run types` in `frontend/`.
 - After changing `models.py`, add a migration; `alembic check` must find no differences.
 - No button without a working action. No example data in app code.
-- Tests use `candidatus_test` only. Lint, types, unit and browser tests must pass (`docs/TESTING.md`).
+- Tests and local trials use a temporary database from `scripts/with-db.zsh`, never Neon. Lint, types, unit and browser tests must pass (`docs/TESTING.md`).

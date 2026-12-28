@@ -1,4 +1,4 @@
-# Running on this machine outside Docker: `uv run candidatus serve`, with Vite on :5173.
+# Trying changes on this machine, with a database from scripts/with-db.zsh. See "Develop" in README.md.
 environment: local
 server:
   host: 127.0.0.1
@@ -8,8 +8,7 @@ server:
   static_dir: null            # Vite serves the pages in development
   api_docs: true
 database:
-  url: ${CANDIDATUS_DATABASE_URL:-postgresql+psycopg://candidatus@127.0.0.1:5432/candidatus}
-  password_file: ${CANDIDATUS_DATABASE_PASSWORD_FILE:-../secrets/db_password}
+  url: ${CANDIDATUS_DATABASE_URL}
   pool_size: 5
   prepared_statements: true
 auth:

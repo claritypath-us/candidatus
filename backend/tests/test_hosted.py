@@ -79,7 +79,7 @@ def test_draining_reads_everything_and_stops(admin, upload, model, db, monkeypat
 
 def test_database_addresses_as_hosts_write_them(settings, monkeypatch):
     address = "postgresql://me:pw@ep-x.neon.tech/db?sslmode=require"
-    database = settings.database.model_copy(update={"url": address, "password_file": None})
+    database = settings.database.model_copy(update={"url": address})
     monkeypatch.setattr(
         "candidatus.db.get_settings", lambda: settings.model_copy(update={"database": database})
     )

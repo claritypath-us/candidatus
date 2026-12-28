@@ -10,7 +10,6 @@ server:
   api_docs: false
 database:
   url: ${CANDIDATUS_DATABASE_URL}
-  password_file: ${CANDIDATUS_DATABASE_PASSWORD_FILE:-}
   pool_size: ${CANDIDATUS_DATABASE_POOL_SIZE:-5}
   # Set to false behind a transaction pooler such as Supabase's (port 6543).
   prepared_statements: ${CANDIDATUS_DATABASE_PREPARED_STATEMENTS:-true}

@@ -22,7 +22,7 @@ differs on purpose.
 | `candidate_field_sources` table | Kept in the resume's stored draft | Shown while reviewing; the profile links to the resume. |
 | `/documents/bulk-upload` | `/imports/{id}/files`, one file or ZIP per request | Progress is real, and one bad file cannot fail the rest. |
 
-Decisions by the owner: online with GitHub Pages, Modal and Neon at claritypath.us/candidatus,
-and in Docker on this machine; only administrators make groups; a resume is
+Decisions by the owner: online only, with GitHub Pages, Modal and Neon at claritypath.us/candidatus;
+only administrators make groups; a resume is
 the default way to add a candidate, typing is the exception; AI uses DeepInfra once a key is set and
-this machine otherwise, with a list of providers and models to choose from.
+a local model otherwise, with a list of providers and models to choose from.

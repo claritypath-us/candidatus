@@ -36,22 +36,8 @@ class DatabaseSettings(_Section):
     """How to reach PostgreSQL."""
 
     url: str
-    password_file: str | None
     pool_size: int = Field(ge=1)
     prepared_statements: bool
-
-    def password(self) -> str | None:
-        """Read the password from its file, if one is configured.
-
-        Returns:
-            The password, or None when the URL carries it.
-        """
-        if not self.password_file:
-            return None
-        path = Path(self.password_file)
-        if not path.is_absolute():
-            path = CONFIG_DIR / path
-        return path.read_text(encoding="utf-8").strip()
 
 
 class GoogleSettings(_Section):

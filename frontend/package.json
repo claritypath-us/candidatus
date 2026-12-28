@@ -9,7 +9,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "e2e": "./e2e/all.zsh",
-    "types": "cd ../backend && uv run candidatus openapi > ../frontend/openapi.json && cd ../frontend && openapi-typescript openapi.json -o src/lib/schema.d.ts && node -e \"require('fs').unlinkSync('openapi.json')\""
+    "types": "cd ../backend && CANDIDATUS_DATABASE_URL=unused uv run candidatus openapi > ../frontend/openapi.json && cd ../frontend && openapi-typescript openapi.json -o src/lib/schema.d.ts && node -e \"require('fs').unlinkSync('openapi.json')\""
   },
   "devDependencies": {
     "@fontsource-variable/roboto": "^6.0.0",

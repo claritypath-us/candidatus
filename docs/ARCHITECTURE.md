@@ -8,13 +8,13 @@ browser ── /candidatus/          pages (frontend/dist)
         └─ /candidatus/api/v1/   routers → services → PostgreSQL
 ```
 
-| | This machine | Online |
+| | Online | Development |
 |---|---|---|
-| Pages | The same FastAPI app | GitHub Pages |
-| API | Docker, one copy | Modal, up to two copies, none when nobody visits (`hosted.py`) |
-| Resume reader | Threads inside the app | Its own Modal function, one at a time, started when resumes wait |
-| Database | Shared Postgres container | Neon |
-| Address | `127.0.0.1:8020` | claritypath.us; a Cloudflare worker joins pages and API |
+| Pages | GitHub Pages | Vite |
+| API | Modal, up to two copies, none when nobody visits (`hosted.py`) | One process |
+| Resume reader | Its own Modal function, one at a time, started when resumes wait | Threads inside the app |
+| Database | Neon | A temporary container (`scripts/with-db.zsh`) |
+| Address | claritypath.us; a Cloudflare worker joins pages and API | `127.0.0.1` |
 
 Only one reader may run: on starting, it puts resumes that were being read back in line.
 
@@ -52,4 +52,7 @@ Only one reader may run: on starting, it puts resumes that were being read back 
   and hidden, so nothing is lost and the merge can be undone.
 - **A slate shows a candidate only to people who may open both** the project and the candidate
   (`services/slates.py`). A merge moves places on slates, and undoing it gives them back.
-- **On this machine, its own database on the shared Postgres server**, with a login that can reach nothing else there.
+- **PostgreSQL, not SQLite.** Modal keeps no disk between visits, and two copies of the API and the reader
+  write at the same time; SQLite is one file with one writer. Search, the line of resumes and the handling
+  of duplicates also use PostgreSQL's own features (full text, `pg_trgm`, pgvector, row locks). It costs
+  nothing at this size.

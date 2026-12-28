@@ -4,14 +4,15 @@
 claritypath.us/candidatus since 2026-12-27. Projects and slates, the first part of milestone 6, are online
 too. Next: the rest of milestone 6 (matching, follow-up tasks).**
 
-Checked on 2026-12-26, all of it again on 2026-12-27 on PostgreSQL 15, and the back end on 18, which Neon runs; commands are in `docs/TESTING.md`.
+Checked on 2026-12-27 on PostgreSQL 18, which Neon runs; commands are in `docs/TESTING.md`. The app runs
+online only; tests use a temporary database.
 
 | Check | Result |
 |---|---|
 | Back-end tests | 262 passed |
 | Front-end unit tests | 16 passed |
 | Browser tests: first sign-in to erasing; resume to profile; ZIP, spreadsheet and merging; Google, sharing and search; groups, tags, transfers and leavers; projects and slates | 6 passed |
-| Lint, types, migration check, image build | Clean |
+| Lint, types, migration check | Clean |
 
 Online, checked on 2026-12-27: the sign-in page loads, the API answers and refuses people who are not
 signed in, sign-in leads to Google with the right return address, and the resume reader starts.
@@ -29,7 +30,8 @@ The rest of milestone 6, milestone 7, and the owner's requests for Google Drive 
 - A large batch has not been read by a real model yet. One resume took 33 to 72 seconds with the
   local model, so 500 would take 5 to 10 hours; cloud providers read four at a time.
 - Every resume in a batch is checked by a person; there is no "approve all".
-- The automated tests use a stand-in for Google. Signing in with the real one works on this machine.
+- The automated tests use a stand-in for Google. Signing in with the real one worked on a local
+  installation.
 - Search by meaning was tried on DeepInfra with 8 invented people: the right one came first in all 7
   searches. The cut-off (`embedder` in `config/ai.yml`) may need tuning with real profiles.
 - DeepInfra has read one invented resume; no other cloud provider has been tried with a real key.

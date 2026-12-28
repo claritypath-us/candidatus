@@ -1,7 +1,7 @@
 # API
 
 Base path `/candidatus/api/v1`. The full reference is generated: open `/docs` or `/redoc` on the
-app on this machine; they are off online.
+app in development ("Develop" in the README); they are off online.
 
 - Sign in by opening `GET /auth/google` in a browser, or with `POST /auth/link` and a link's token; the
   session is an HttpOnly cookie.

@@ -1,16 +1,15 @@
 #!/usr/bin/env zsh
 # Runs the browser tests side by side, each file with its own server, ports and empty schema.
 set -uo pipefail
+[[ -n ${CANDIDATUS_TEST_DATABASE_URL:-} ]] || exec ${0:A:h:h:h}/scripts/with-db.zsh ${0:A}
 cd ${0:A:h:h}
 npm run build || exit 1
 export CANDIDATUS_E2E_BUILT=1
-server=${CANDIDATUS_TEST_DATABASE_SERVER:-postgresql+psycopg://candidatus@127.0.0.1:5432/candidatus_test}
 typeset -a jobs_
 port=8022
 for file in e2e/*.spec.ts; do
   (
     export CANDIDATUS_E2E_PORT=$port CANDIDATUS_E2E_FAKES_PORT=$((port + 1)) CANDIDATUS_E2E_SCHEMA=e2e_$port
-    export CANDIDATUS_TEST_DATABASE_URL="$server?options=-csearch_path%3De2e_$port,public"
     exec npx playwright test ${file}
   ) > test-results-$port.log 2>&1 &
   jobs_+=("$! $port ${file:t}")

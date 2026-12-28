@@ -1,5 +1,10 @@
 # Changes
 
+## Online only (2026-12-27)
+
+- The installation on this machine is gone: Docker files, its settings and its backup scripts.
+- Tests and trials use a temporary PostgreSQL 18 that is deleted afterwards (`scripts/with-db.zsh`).
+
 ## 0.6.0 (2026-12-27)
 
 - Projects, for hiring one or more executives, with optional start and finish dates. Private until shared;

@@ -39,6 +39,7 @@ export default defineConfig({
   base: '/candidatus/',
   plugins: [tailwindcss(), svelte(), legal, safety],
   build: { rolldownOptions: { input: ['index.html', 'privacy.html', 'terms.html'] } },
-  server: { host: '127.0.0.1', port: 5174, strictPort: true, proxy: { '/candidatus/api': API } },
+  // The API refuses requests whose origin and host differ, so the host must stay as it is.
+  server: { host: '127.0.0.1', port: 5174, strictPort: true, proxy: { '/candidatus/api': { target: API, changeOrigin: false } } },
   test: { environment: 'node', include: ['src/**/*.test.ts'] },
 });
