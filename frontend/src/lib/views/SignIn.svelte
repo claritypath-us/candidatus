@@ -27,10 +27,13 @@
 
 <section class="panel mt-8 space-y-5">
   <h1>Sign in</h1>
+  <p>CANDIDATUS is a private database where executive recruiters keep, search and share candidate profiles and resumes.</p>
   <p>Use the Google account that was invited to CANDIDATUS.</p>
   {#if problem}<p class="error" role="alert">{PROBLEMS[problem] ?? PROBLEMS['failed']}</p>{/if}
   {#if trouble}<p class="error" role="alert">{trouble}</p>{/if}
   {#if ready}
     <a class={['btn w-full', leaving && 'pointer-events-none opacity-60']} href="{import.meta.env.BASE_URL}api/v1/auth/google" onclick={() => (leaving = true)}>{leaving ? 'Opening Google…' : 'Sign in with Google'}</a>
   {:else if ready === false && problem !== 'not_set_up'}<p class="doubt">Google sign-in is not set up yet. Until then, use a sign-in link made on the server.</p>{/if}
+  <p class="hint">Google tells us only your email address and account ID, to check your invitation and sign you in.</p>
+  <p class="flex flex-wrap gap-x-6"><a class="link" href="{import.meta.env.BASE_URL}privacy.html">Privacy Policy</a><a class="link" href="{import.meta.env.BASE_URL}terms.html">Terms of Service</a></p>
 </section>

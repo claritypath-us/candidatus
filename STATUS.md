@@ -15,6 +15,8 @@ Checked on 2026-12-26, the back end again on 2026-12-27 with PostgreSQL 18, whic
 Online, checked on 2026-12-27: the sign-in page loads, the API answers and refuses people who are not
 signed in, sign-in leads to Google with the right return address, and the resume reader starts.
 
+The Privacy Policy and Terms of Service are at `privacy.html` and `terms.html`. No lawyer has read them yet.
+
 ## Not built yet
 
 Milestones 6 and 7, and the owner's requests for Google Drive and an auto-approve switch

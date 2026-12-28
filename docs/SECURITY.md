@@ -46,6 +46,9 @@ What a role may do, with own candidates and those shared for it:
 
 Owners can always erase their own candidates. Two-step sign-in is up to each Google account.
 
+The public promises are in `frontend/legal/privacy.md` and `terms.md`. Change them, and their date, before
+the app starts to collect, send or keep anything they do not mention.
+
 Not built yet: retention rules, malware scanning of uploads.
 
 **On the internet** (<https://claritypath.us/candidatus/>): candidate data is kept at Neon and passes

@@ -48,6 +48,8 @@ How it was set up:
    `"pass_404": true`, so that the API's own messages get through. Then `wrangler deploy` in that folder;
    it serves every claritypath.us app, so check the others afterwards.
 7. **Google**: add `https://claritypath.us/candidatus/api/v1/auth/google/callback` to the client.
+   On the Branding page, use `https://claritypath.us/candidatus/` as the home page, with `privacy.html`
+   and `terms.html` after it for the two policies, and `claritypath.us` as the authorized domain.
 
 The app sleeps after five quiet minutes, so the first visit after that takes about five seconds.
 

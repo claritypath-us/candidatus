@@ -10,6 +10,16 @@ test('a recruiter builds and searches the database', async ({ page, browser }) =
   await page.goto('./');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await shot(page, '1-sign-in');
+  for (const [name, file] of [['Privacy Policy', 'privacy'], ['Terms of Service', 'terms']] as const) {
+    await page.getByRole('link', { name }).click();
+    await expect(page).toHaveURL(new RegExp(`/${file}\\.html$`));
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Contact' })).toBeVisible();
+    await fits(page);
+    await shot(page, `1-${file}`);
+    await page.getByRole('link', { name: 'CANDIDATUS, Executive Talent Vault' }).click();
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  }
   await join(page, adminLink('alex@example.com'));
   await expect(page.getByText('No candidates yet')).toBeVisible();
 

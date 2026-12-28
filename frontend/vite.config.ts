@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
+import { marked } from 'marked';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
@@ -21,10 +23,22 @@ const safety: Plugin = {
   ],
 };
 
+/** Fills privacy.html and terms.html from legal/*.md, so that the wording is in one place. */
+const read = (name: string): string => readFileSync(new URL(`./legal/${name}`, import.meta.url), 'utf8');
+const legal: Plugin = {
+  name: 'legal-pages',
+  transformIndexHtml: {
+    order: 'pre',
+    handler: (html) => html.replace(/<!-- legal\/(\w+\.md) -->/, (_, name: string) =>
+      read('frame.html').replace('<!-- text -->', () => marked.parse(read(name), { async: false }))),
+  },
+};
+
 export default defineConfig({
   // Must match server.base_path in config/*.yml.
   base: '/candidatus/',
-  plugins: [tailwindcss(), svelte(), safety],
+  plugins: [tailwindcss(), svelte(), legal, safety],
+  build: { rolldownOptions: { input: ['index.html', 'privacy.html', 'terms.html'] } },
   server: { host: '127.0.0.1', port: 5174, strictPort: true, proxy: { '/candidatus/api': API } },
   test: { environment: 'node', include: ['src/**/*.test.ts'] },
 });

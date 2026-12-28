@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- Privacy Policy and Terms of Service, linked from the sign-in page, which now also says what the app is.
+
 ## Online (2026-12-27)
 
 - Version 0.5.0 runs at claritypath.us/candidatus, with the pages on GitHub Pages, the API on Modal and
