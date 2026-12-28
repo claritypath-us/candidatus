@@ -52,7 +52,8 @@ How it was set up:
    and `terms.html` after it for the two policies, and `claritypath.us` as the authorized domain.
 
 The app sleeps after five quiet minutes, so the first visit after that was measured at 6 seconds on
-2026-12-27; later requests took 0.15 to 0.5. Memory snapshots should shorten that; measure it after deploying.
+2026-12-27; later requests took 0.15 to 0.5. With memory snapshots it is about 4 to 4.5
+seconds; the first few starts after each deployment are slower, up to 9, while Modal takes them.
 Keeping one copy awake (`min_containers=1`) would cost about $10 a month at list prices, against $30 of
 free monthly credit. Moving to Cloudflare was looked at and left: Containers need the $5 plan and also sleep,
 Workers cannot run this app as it is, and Cloudflare does not host PostgreSQL.
@@ -81,5 +82,7 @@ If something is wrong: `modal app logs candidatus`; `modal app rollback candidat
 
 `claritypath-us/candidatus` is public, because free Pages needs that. It is a cleaned copy of this
 repo's history, made with `git filter-repo`: without `requirements/`, which someone else wrote, and with
-GitHub's no-reply address on the commits. This repo has no remote on purpose. Never push it directly and
+GitHub's no-reply address on the commits, and with the two mentions of `requirements/initial_specs.md` (at
+the top of `AGENTS.md` and `docs/PRD.md`) replaced by "kept outside this repository". Before pushing, check
+that the published commit is an ancestor of the cleaned one. This repo has no remote on purpose. Never push it directly and
 never force a push; clean a fresh clone in the same way, and its commits follow on from the published ones.

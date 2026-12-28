@@ -1,10 +1,10 @@
 # Status
 
 **Milestones 0 to 5 are done, with Google sign-in, sharing, groups and a holding area. Online at
-claritypath.us/candidatus since 2026-12-27. Projects and slates, the first part of milestone 6, are built but
-not online yet. Next: the rest of milestone 6 (matching, follow-up tasks).**
+claritypath.us/candidatus since 2026-12-27. Projects and slates, the first part of milestone 6, are online
+too. Next: the rest of milestone 6 (matching, follow-up tasks).**
 
-Checked on 2026-12-26, all of it again on 2026-12-27 on PostgreSQL 15 (projects and slates not yet on 18, which Neon runs); commands are in `docs/TESTING.md`.
+Checked on 2026-12-26, all of it again on 2026-12-27 on PostgreSQL 15, and the back end on 18, which Neon runs; commands are in `docs/TESTING.md`.
 
 | Check | Result |
 |---|---|
@@ -26,7 +26,6 @@ The rest of milestone 6, milestone 7, and the owner's requests for Google Drive 
 ## Known limits
 
 - Slate notes and attached files are not searched. Files of any kind are accepted and not scanned for malware.
-- The faster start on Modal has not been measured yet.
 - A large batch has not been read by a real model yet. One resume took 33 to 72 seconds with the
   local model, so 500 would take 5 to 10 hours; cloud providers read four at a time.
 - Every resume in a batch is checked by a person; there is no "approve all".

@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.6.0 (2026-12-27)
 
 - Projects, for hiring one or more executives, with optional start and finish dates. Private until shared;
   they can be closed, given to a colleague or deleted.
