@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import { expect, test, type Page } from '@playwright/test';
-import { adminLink, fits, join, shot, signInLink } from './helpers';
+import { FAKES, adminLink, fits, join, shot, signInLink } from './helpers';
 
 /** What the AI answers to the question in this test. */
 const ANSWER = {
@@ -14,7 +14,7 @@ let account = 'stranger@gmail.com';
 test.beforeAll(async () => {
   let nonce = '';
   server = createServer((request, reply) => {
-    const url = new URL(request.url ?? '/', 'http://127.0.0.1:8023');
+    const url = new URL(request.url ?? '/', `http://127.0.0.1:${FAKES}`);
     if (url.pathname === '/google/authorize') {
       nonce = url.searchParams.get('nonce') ?? '';
       const back = new URL(url.searchParams.get('redirect_uri') ?? '');
@@ -36,7 +36,7 @@ test.beforeAll(async () => {
       }));
     });
   });
-  await new Promise<void>((done) => server.listen(8023, '127.0.0.1', done));
+  await new Promise<void>((done) => server.listen(FAKES, '127.0.0.1', done));
 });
 test.afterAll(() => { server.close(); });
 

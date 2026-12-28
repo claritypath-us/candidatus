@@ -97,6 +97,28 @@ export function documentFile(id: string, page?: number): string {
   return `${BASE}/documents/${id}/${page ? `pages/${page}` : 'file'}`;
 }
 
+/** What a file can belong to. */
+export type FileParent = 'note_id' | 'interaction_id' | 'slate_id' | 'slate_note_id';
+
+/** Keeps files with a note, a logged contact or a slate. Says which ones failed, after trying them all. */
+export async function attachFiles(parent: FileParent, id: string, files: File[]): Promise<void> {
+  const problems: string[] = [];
+  for (const file of files) {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('parent', parent);
+    form.append('parent_id', id);
+    try { await api.post('/attachments', form); }
+    catch (error) { problems.push(`${file.name}: ${message(error)}`); }
+  }
+  if (problems.length) throw new Error(`Not every file was added. ${problems.join(' ')}`);
+}
+
+/** The address of a file on a note, a logged contact or a slate. */
+export function attachmentFile(id: string): string {
+  return `${BASE}/attachments/${id}/file`;
+}
+
 /** Sends a request whose answer is a file, and saves that file. */
 export async function download(path: string, body: unknown): Promise<void> {
   const reply = await send('POST', path, body);

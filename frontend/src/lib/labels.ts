@@ -54,7 +54,20 @@ export const note: Labels<'NoteType'> = {
   client_feedback: 'Client feedback',
   follow_up: 'Follow-up',
   referral: 'Referral',
+  case_study: 'Case study',
   confidential: 'Confidential',
+};
+
+/** How far a candidate is on one slate. */
+export const stage: Labels<'Stage'> = {
+  considering: 'Considering',
+  contacted: 'Contacted',
+  interested: 'Interested',
+  interviewing: 'Interviewing',
+  presented: 'Presented',
+  offer: 'Offer',
+  placed: 'Placed',
+  declined: 'Declined',
 };
 
 export const interaction: Labels<'InteractionType'> = {

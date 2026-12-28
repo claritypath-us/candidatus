@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from candidatus.access import PERMISSIONS, Actor, Permission
 from candidatus.enums import DocumentStatus, Role, Sharing
 from candidatus.errors import AppError, ConflictError, ForbiddenError, NotFoundError
-from candidatus.models import Candidate, CandidateShare, Document, Group, ImportBatch, User
+from candidatus.models import Candidate, CandidateShare, Document, Group, ImportBatch, Project, User
 from candidatus.schemas import DocumentOut, Held, Person, Selection, SharingIn
 from candidatus.services import audit, auth, identity, search
 
@@ -122,8 +122,19 @@ def _record(
     )  # fmt: skip
 
 
-def _new_owner(db: Session, user_id: UUID) -> User:
-    """Find someone who can look after candidates."""
+def new_owner(db: Session, user_id: UUID) -> User:
+    """Find someone who can look after candidates and projects.
+
+    Args:
+        db: The current transaction.
+        user_id: Who was chosen.
+
+    Returns:
+        The person.
+
+    Raises:
+        AppError: If they cannot sign in or edit.
+    """
     user = db.get(User, user_id)
     if user is None or not user.is_active or Permission.EDIT not in PERMISSIONS[Role(user.role)]:
         raise AppError("Choose someone who can sign in and edit candidates.")
@@ -145,7 +156,7 @@ def transfer(db: Session, actor: Actor, chosen: Selection, user_id: UUID) -> int
         How many candidates changed owner.
     """
     actor.require(Permission.EDIT)
-    owner = _new_owner(db, user_id)
+    owner = new_owner(db, user_id)
     people = [person for person in pick(db, actor, chosen) if person.owner_id != owner.id]
     return _give(db, actor, people, owner)
 
@@ -184,6 +195,7 @@ def holding(db: Session, actor: Actor) -> list[Held]:
         db, Candidate.owner_id, select(Candidate.owner_id).where(Candidate.merged_into_id.is_(None))
     )
     batches = _count(db, ImportBatch.created_by, select(ImportBatch.created_by))
+    projects = _count(db, Project.owner_id, select(Project.owner_id))
     result = []
     for user in db.scalars(select(User).where(User.is_active.is_(False)).order_by(User.name)):
         waiting = db.scalars(
@@ -194,10 +206,11 @@ def holding(db: Session, actor: Actor) -> list[Held]:
         held = Held(
             owner=Person.model_validate(user),
             candidates=owned.get(user.id, 0),
+            projects=projects.get(user.id, 0),
             imports=batches.get(user.id, 0),
             documents=[DocumentOut.model_validate(row) for row in waiting],
         )
-        if held.candidates or held.imports or held.documents:
+        if held.candidates or held.projects or held.imports or held.documents:
             result.append(held)
     return result
 
@@ -209,7 +222,7 @@ def hand_over(db: Session, actor: Actor, from_id: UUID, to_id: UUID) -> int:
         db: The current transaction.
         actor: The administrator.
         from_id: Who has left.
-        to_id: Who looks after the candidates, waiting resumes and imports from now on.
+        to_id: Who looks after the candidates, projects, waiting resumes and imports from now on.
 
     Returns:
         How many candidates were handed over.
@@ -221,7 +234,7 @@ def hand_over(db: Session, actor: Actor, from_id: UUID, to_id: UUID) -> int:
     leaver = auth.get_user(db, from_id)
     if leaver.is_active:
         raise ConflictError(f"Turn off {leaver.name}'s access first.")
-    owner = _new_owner(db, to_id)
+    owner = new_owner(db, to_id)
     people = db.scalars(
         select(Candidate)
         .where(Candidate.owner_id == from_id, Candidate.merged_into_id.is_(None))
@@ -237,6 +250,7 @@ def hand_over(db: Session, actor: Actor, from_id: UUID, to_id: UUID) -> int:
     db.execute(
         update(ImportBatch).where(ImportBatch.created_by == from_id).values(created_by=to_id)
     )
+    db.execute(update(Project).where(Project.owner_id == from_id).values(owner_id=to_id))
     audit.record(
         db, actor, "handed_over", "user", entity_id=from_id,
         changes={"owner": [leaver.name, owner.name], "candidates": [None, count]},

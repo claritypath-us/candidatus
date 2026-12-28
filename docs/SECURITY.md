@@ -13,6 +13,12 @@
   details and resumes.
 - **Groups**: only administrators make groups and choose members, and only members see what is shared
   with one. An administrator could make themselves a member; the change log records it.
+- **Projects** are private and shared like candidates, slates, notes and files included. Sharing one never
+  opens the candidates on it: those someone may not open are left out of the slate and its counts, and only
+  the candidate's owner is told. Slates of a project someone may not open are not mentioned on the profile,
+  and a candidate's history never mentions slates.
+- **Files** on notes, calls and slates can be of any kind and are not scanned. Only PDFs and pictures open in
+  the browser; the rest is downloaded. A file is as visible as the note it is on; its name is never logged.
 - **People who leave**: turning someone's access off moves everything they own, unchecked resumes
   included, to the holding area, where only administrators can open it, even if it was shared. They can
   give it to someone, all or in part. Every candidate's history records it. Turning access on again

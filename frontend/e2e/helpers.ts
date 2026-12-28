@@ -1,6 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { expect, type Page } from '@playwright/test';
 
+/** Where the tests put their stand-ins for the AI model and Google; also in config/test.yml. */
+export const FAKES = Number(process.env.CANDIDATUS_E2E_FAKES_PORT ?? 8023);
+
 /** Runs the app's real command line and returns the sign-in link it prints. */
 function command(...words: string[]): string {
   const output = execFileSync('uv', ['run', 'candidatus', ...words], {

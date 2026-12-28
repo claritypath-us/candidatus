@@ -51,7 +51,14 @@ How it was set up:
    On the Branding page, use `https://claritypath.us/candidatus/` as the home page, with `privacy.html`
    and `terms.html` after it for the two policies, and `claritypath.us` as the authorized domain.
 
-The app sleeps after five quiet minutes, so the first visit after that takes about five seconds.
+The app sleeps after five quiet minutes, so the first visit after that was measured at 6 seconds on
+2026-12-27; later requests took 0.15 to 0.5. Memory snapshots should shorten that; measure it after deploying.
+Keeping one copy awake (`min_containers=1`) would cost about $10 a month at list prices, against $30 of
+free monthly credit. Moving to Cloudflare was looked at and left: Containers need the $5 plan and also sleep,
+Workers cannot run this app as it is, and Cloudflare does not host PostgreSQL.
+
+Neon's free plan stops accepting data at 1 GB, and files are kept there. After that, pay for what is used or
+move files to Cloudflare R2, which has 10 GB free.
 
 The database here and the one in Neon are separate. Only the administrator's account was copied.
 

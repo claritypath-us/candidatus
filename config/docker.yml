@@ -39,6 +39,8 @@ resumes:
   max_megabytes: 15
   max_pages: 30
   max_attempts: 3             # stop retrying a file that keeps crashing the reader
+attachments:
+  max_megabytes: 15           # each; they are kept in the database
 imports:
   max_zip_megabytes: 500
   max_files: 2000             # per ZIP archive

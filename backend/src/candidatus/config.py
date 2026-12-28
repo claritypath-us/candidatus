@@ -99,6 +99,12 @@ class ResumeSettings(_Section):
     max_attempts: int = Field(ge=1)
 
 
+class AttachmentSettings(_Section):
+    """Limits for files on notes, logged contact and slates."""
+
+    max_megabytes: int = Field(ge=1)
+
+
 class ImportSettings(_Section):
     """Limits for ZIP archives and spreadsheets."""
 
@@ -123,6 +129,7 @@ class Settings(_Section):
     search: SearchSettings
     export: ExportSettings
     resumes: ResumeSettings
+    attachments: AttachmentSettings
     imports: ImportSettings
     logging: LoggingSettings
 

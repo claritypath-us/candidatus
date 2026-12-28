@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { mkdtempSync } from 'node:fs';
 import { join as path } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { adminLink, fits, join, shot } from './helpers';
+import { FAKES, adminLink, fits, join, shot } from './helpers';
 
 /** A stand-in for llama.cpp that answers with the "Person N" it finds, and fails on "Broken". */
 let server: Server;
@@ -27,7 +27,7 @@ test.beforeAll(async () => {
       }));
     });
   });
-  await new Promise<void>((done) => server.listen(8023, '127.0.0.1', done));
+  await new Promise<void>((done) => server.listen(FAKES, '127.0.0.1', done));
 });
 test.afterAll(() => { server.close(); });
 
@@ -128,6 +128,7 @@ test('old records come in without duplicates', async ({ page }) => {
   // Merging can also start from a profile.
   await page.goto('#/candidates');
   await page.getByRole('link', { name: 'Person Gamma' }).click();
+  await page.getByText('Archive, merge or delete').click();
   await page.getByRole('link', { name: 'Merge with another profile' }).click();
   await page.getByLabel('Find the other profile').fill('Alpha');
   await page.getByRole('link', { name: 'Person Alpha' }).click();

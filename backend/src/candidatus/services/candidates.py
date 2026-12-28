@@ -53,7 +53,7 @@ from candidatus.schemas import (
     TagOut,
     TermOut,
 )
-from candidatus.services import audit, identity, notes, terms
+from candidatus.services import audit, identity, notes, related, terms
 from candidatus.services.index import reindex
 from candidatus.text import normalize, normalize_contact
 
@@ -146,6 +146,7 @@ def profile(db: Session, actor: Actor, candidate_id: UUID) -> CandidateOut:
         tags=[TagOut.model_validate(tag) for tag in person.tags],
         last_contact_on=_last_contact(db, person.id),
         merges=_merges(db, person.id),
+        slates=related.slates(db, actor, [person.id]).get(person.id, []),
     )
 
 

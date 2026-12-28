@@ -245,10 +245,10 @@ def list_notes(db: Db, actor: Me, candidate_id: UUID) -> list[schemas.NoteOut]:
     return notes.visible_notes(db, actor, candidate_id)
 
 
-@router.post("/candidates/{candidate_id}/notes", status_code=204)
-def add_note(db: Db, actor: Me, candidate_id: UUID, data: schemas.NoteIn) -> None:
+@router.post("/candidates/{candidate_id}/notes", status_code=201)
+def add_note(db: Db, actor: Me, candidate_id: UUID, data: schemas.NoteIn) -> schemas.Created:
     """Add a note."""
-    notes.add(db, actor, candidate_id, data)
+    return schemas.Created(id=notes.add(db, actor, candidate_id, data))
 
 
 @router.put("/notes/{note_id}", status_code=204)
@@ -263,10 +263,12 @@ def remove_note(db: Db, actor: Me, note_id: UUID) -> None:
     notes.remove(db, actor, note_id)
 
 
-@router.post("/candidates/{candidate_id}/interactions", status_code=204)
-def log_interaction(db: Db, actor: Me, candidate_id: UUID, data: schemas.InteractionIn) -> None:
+@router.post("/candidates/{candidate_id}/interactions", status_code=201)
+def log_interaction(
+    db: Db, actor: Me, candidate_id: UUID, data: schemas.InteractionIn
+) -> schemas.Created:
     """Log a call, email, meeting or other contact."""
-    notes.log_interaction(db, actor, candidate_id, data)
+    return schemas.Created(id=notes.log_interaction(db, actor, candidate_id, data))
 
 
 @router.delete("/interactions/{interaction_id}", status_code=204)

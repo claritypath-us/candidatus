@@ -12,16 +12,24 @@
   import Holding from './lib/views/Holding.svelte';
   import ImportList from './lib/views/ImportList.svelte';
   import Merge from './lib/views/Merge.svelte';
+  import Project from './lib/views/Project.svelte';
+  import Projects from './lib/views/Projects.svelte';
   import Review from './lib/views/Review.svelte';
   import Settings from './lib/views/Settings.svelte';
   import SignIn from './lib/views/SignIn.svelte';
   import SignInLink from './lib/views/SignInLink.svelte';
+  import Slate from './lib/views/Slate.svelte';
 
-  const NAV = [['', 'Dashboard'], ['candidates', 'Candidates'], ['settings', 'Settings']] as const;
+  const NAV = [['', 'Dashboard'], ['projects', 'Projects'], ['candidates', 'Candidates'], ['settings', 'Settings']] as const;
   const parts = $derived(route().parts);
-  const section = $derived(['candidate', 'new', 'resume', 'import', 'duplicates', 'merge'].includes(parts[0] ?? '') ? 'candidates' : parts[0] === 'holding' ? 'settings' : (parts[0] ?? ''));
+  const section = $derived(['candidate', 'new', 'resume', 'import', 'duplicates', 'merge'].includes(parts[0] ?? '') ? 'candidates' : ['project', 'slate'].includes(parts[0] ?? '') ? 'projects' : parts[0] === 'holding' ? 'settings' : (parts[0] ?? ''));
 
-  onMount(resume);
+  /** The server sleeps when nobody uses it, so say why the first visit takes longer. */
+  let slow = $state(false);
+  onMount(() => {
+    const timer = setTimeout(() => (slow = true), 2000);
+    void resume().finally(() => clearTimeout(timer));
+  });
 </script>
 
 <a href="#main" class="sr-only focus:not-sr-only" onclick={(event) => { event.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
@@ -48,7 +56,7 @@
 {/if}
 
 {#if !app.ready}
-  <p class="p-10 text-center text-muted">Opening…</p>
+  <p class="p-10 text-center text-muted" role="status">{slow ? 'Waking up the server. The first visit after a quiet time takes a few seconds.' : 'Opening…'}</p>
 {:else if parts[0] === 'link'}
   {@render bar()}<main id="main" tabindex="-1" class="mx-auto max-w-md px-4 py-10"><SignInLink token={parts[1] ?? ''} /></main>
 {:else if !app.me}
@@ -56,9 +64,9 @@
 {:else}
   {@render bar()}
   <div class="mx-auto max-w-[96rem] lg:flex lg:gap-8 lg:px-6">
-    <nav class="flex gap-1 px-4 lg:sticky lg:top-0 lg:w-48 lg:flex-none lg:flex-col lg:self-start lg:px-0 lg:py-6" aria-label="Main">
+    <nav class="flex gap-1 px-3 sm:px-4 lg:sticky lg:top-0 lg:w-48 lg:flex-none lg:flex-col lg:self-start lg:px-0 lg:py-6" aria-label="Main">
       {#each NAV as [path, name] (path)}
-        <a href="#/{path}" aria-current={section === path ? 'page' : undefined} class="flex min-h-11 items-center rounded-xl px-3 font-medium text-pine hover:bg-mint aria-[current=page]:bg-[#dfeae4] lg:px-4">{name}</a>
+        <a href="#/{path}" aria-current={section === path ? 'page' : undefined} class="flex min-h-11 items-center rounded-xl px-2 text-[0.95rem] font-medium text-pine sm:px-3 sm:text-base hover:bg-mint aria-[current=page]:bg-[#dfeae4] lg:px-4">{name}</a>
       {/each}
     </nav>
     <main id="main" tabindex="-1" class="min-w-0 flex-1 px-4 py-6 outline-none lg:px-0 lg:py-8">
@@ -71,6 +79,9 @@
       {:else if parts[0] === 'new'}{const target = $derived(route().query.get('for') ?? undefined)}{#key target}<Add {target} />{/key}
       {:else if parts[0] === 'resume' && parts[1]}{#key parts[1]}<Review id={parts[1]} batch={route().query.get('batch') ?? undefined} />{/key}
       {:else if parts[0] === 'candidate' && parts[1]}{#key parts[1]}<Candidate id={parts[1]} screen={parts[2] ?? 'profile'} />{/key}
+      {:else if parts[0] === 'projects'}<Projects held={route().query.get('held') === 'true'} />
+      {:else if parts[0] === 'project' && parts[1]}{#key parts[1]}<Project id={parts[1]} />{/key}
+      {:else if parts[0] === 'slate' && parts[1]}{#key parts[1]}<Slate id={parts[1]} />{/key}
       {:else if parts[0] === 'holding'}<Holding />
       {:else if parts[0] === 'settings'}<Settings />
       {:else}<Dashboard />{/if}

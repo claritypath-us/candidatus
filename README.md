@@ -8,8 +8,9 @@ Upload a resume and the profile is filled in for you to check. The app also cove
 search and export. Old resumes come in by ZIP, people by spreadsheet, and duplicates can be merged.
 People sign in with Google. Every candidate belongs to whoever added it and is private until they
 share it with a group or with everyone. Candidates can be given to a colleague and carry any
-number of tags. When someone leaves, theirs go to a holding area for administrators. Search
-assignments come next; see [STATUS.md](STATUS.md).
+number of tags. Projects hold a slate for each position to fill, with the candidates considered and their
+notes and files. When someone leaves, theirs go to a holding area for administrators. Matching
+candidates to positions comes next; see [STATUS.md](STATUS.md).
 
 ## Where it runs
 

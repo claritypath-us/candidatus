@@ -26,6 +26,17 @@ export function period(start?: string | null, end?: string | null, current?: boo
   return last ? `${partial(start)} to ${last}` : `From ${partial(start)}`;
 }
 
+/** Shows the size of a file. */
+export function size(bytes: number): string {
+  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** Shows when a project starts and finishes. Both are optional. */
+export function span(start?: string | null, finish?: string | null): string {
+  if (start && finish) return `${day(start)} to ${day(finish)}`;
+  return start ? `From ${day(start)}` : finish ? `Until ${day(finish)}` : '';
+}
+
 /** Today's date where the person is, as `YYYY-MM-DD`. */
 export function today(now = new Date()): string {
   const pad = (part: number) => String(part).padStart(2, '0');

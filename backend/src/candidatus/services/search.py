@@ -44,8 +44,9 @@ from candidatus.schemas import (
     CandidateRow,
     Evidence,
     PagedFilters,
+    SlateRef,
 )
-from candidatus.services import evidence, meaning, organizations, words
+from candidatus.services import evidence, meaning, organizations, related, words
 from candidatus.text import state_forms, variants
 
 _SHORT_FORM = 4
@@ -329,8 +330,12 @@ def page(db: Session, actor: Actor, filters: PagedFilters) -> CandidatePage:
         .limit(size)
     ).all()
     reasons = evidence.explain(db, actor, filters, [person.id for person, _ in rows])
+    on = related.slates(db, actor, [person.id for person, _ in rows])
     return CandidatePage(
-        items=[_row(actor, person, contacted, reasons) for person, contacted in rows],
+        items=[
+            _row(actor, person, contacted, reasons, on.get(person.id, []))
+            for person, contacted in rows
+        ],
         total=total,
         page=filters.page,
         page_size=size,
@@ -342,6 +347,7 @@ def _row(
     person: Candidate,
     contacted: date | None,
     reasons: dict[UUID, list[Evidence]],
+    on: list[SlateRef],
 ) -> CandidateRow:
     """Build a list row."""
     place = [person.location_city, person.location_state, person.location_country]
@@ -359,5 +365,6 @@ def _row(
         owner=person.owner.name,
         is_mine=actor.owns(person),
         is_shared=person.sharing != Sharing.PRIVATE or bool(person.shares),
+        slates=on,
         evidence=reasons.get(person.id, []),
     )

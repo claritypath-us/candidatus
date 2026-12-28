@@ -29,8 +29,8 @@ describe('timeline', () => {
   });
   it('merges everything, newest first, without repeats', () => {
     const events = buildTimeline({
-      notes: [{ id: 'n', note_type: 'general', visibility: 'team', content: 'Hi', created_at: '2024-02-01T10:00:00Z', updated_at: null, author: person }],
-      interactions: [{ id: 'i', interaction_type: 'call', occurred_on: '2024-03-01', direction: null, summary: null, outcome: null, created_at: '2024-04-01T00:00:00Z', author: person }],
+      notes: [{ id: 'n', note_type: 'general', visibility: 'team', content: 'Hi', created_at: '2024-02-01T10:00:00Z', updated_at: null, author: person, files: [] }],
+      interactions: [{ id: 'i', interaction_type: 'call', occurred_on: '2024-03-01', direction: null, summary: null, outcome: null, created_at: '2024-04-01T00:00:00Z', author: person, files: [] }],
       changes: [
         change('candidate', 'created', '2024-01-01T00:00:00Z'),
         change('note', 'added', '2024-02-01T10:00:00Z'),

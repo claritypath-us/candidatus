@@ -32,6 +32,7 @@ from candidatus.enums import (
     RevenueBand,
     Role,
     Sharing,
+    Stage,
     TermKind,
     TextMethod,
     Verification,
@@ -86,6 +87,32 @@ class Problem(BaseModel):
 
     detail: str = Field(description="What went wrong, in words to show a person.")
     fields: dict[str, str] = Field(default={}, description="Message per invalid field.")
+
+
+class Created(BaseModel):
+    """What was just made."""
+
+    id: UUID
+
+
+class AttachmentOut(Out):
+    """A file on a note, a logged contact or a slate."""
+
+    id: UUID
+    filename: str
+    file_size: int
+    uploaded_at: datetime
+
+
+class SlateRef(BaseModel):
+    """A slate that a candidate is on."""
+
+    slate_id: UUID
+    title: str
+    project_id: UUID
+    project: str
+    stage: Stage
+    is_closed: bool
 
 
 # --- People and signing in ---------------------------------------------------
@@ -406,6 +433,7 @@ class CandidateRow(BaseModel):
     owner: str
     is_mine: bool
     is_shared: bool = Field(description="Whether anyone but the owner can open it.")
+    slates: list[SlateRef] = Field(description="Only slates that you may open.")
     evidence: list[Evidence]
 
 
@@ -467,6 +495,7 @@ class CandidateOut(Out):
     tags: list[TagOut]
     last_contact_on: date | None
     merges: list[MergeOut] = Field(description="Records merged into this one, latest first.")
+    slates: list[SlateRef] = Field(description="Slates they are on. Only those you may open.")
 
 
 class NoteIn(In):
@@ -494,6 +523,7 @@ class NoteOut(Out):
     created_at: datetime
     updated_at: datetime | None
     author: Person
+    files: list[AttachmentOut] = []
 
 
 class InteractionIn(In):
@@ -517,6 +547,7 @@ class InteractionOut(Out):
     outcome: str | None
     created_at: datetime
     author: Person
+    files: list[AttachmentOut] = []
 
 
 class ChangeOut(BaseModel):
@@ -905,6 +936,7 @@ class Held(BaseModel):
 
     owner: Person
     candidates: int
+    projects: int
     imports: int
     documents: list[DocumentOut] = Field(description="Resumes nobody has checked yet.")
 
@@ -1006,6 +1038,140 @@ class ExportRequest(CandidateFilters):
 
 
 # --- Dashboard ---------------------------------------------------------------
+
+
+# --- Projects ----------------------------------------------------------------
+
+
+class ProjectIn(In):
+    """Work to hire one or more executives."""
+
+    name: Line
+    client: OptionalLine = None
+    description: OptionalProse = None
+    starts_on: date | None = None
+    finishes_on: date | None = None
+
+    @model_validator(mode="after")
+    def check_dates(self) -> Self:
+        """Refuse a project that finishes before it starts."""
+        if self.starts_on and self.finishes_on and self.finishes_on < self.starts_on:
+            raise ValueError("The finish date is before the start date.")
+        return self
+
+
+class SlateRow(BaseModel):
+    """A slate in a project."""
+
+    id: UUID
+    title: str
+    role: str | None
+    candidates: int = Field(description="How many of its candidates you may open.")
+
+
+class ProjectRow(BaseModel):
+    """A project in a list."""
+
+    id: UUID
+    name: str
+    client: str | None
+    description: str | None
+    starts_on: date | None
+    finishes_on: date | None
+    closed_at: datetime | None
+    owner: Person
+    is_mine: bool
+    is_held: bool = Field(description="The owner has left, so only administrators can open it.")
+    is_shared: bool
+    can_edit: bool
+    slates: list[SlateRow]
+
+
+class ProjectOut(ProjectRow):
+    """A project and who may open it."""
+
+    sharing: Sharing = Field(description="What everyone who can sign in may do.")
+    shares: list[ShareOut] = Field(description="Groups it is shared with. Empty unless yours.")
+
+
+class SlateIn(In):
+    """A position to fill."""
+
+    title: Line
+    role: OptionalLine = None
+    job_description: OptionalProse = None
+
+
+class SlateNoteIn(In):
+    """A note that stays with a slate."""
+
+    content: Prose
+    visibility: Visibility = Visibility.TEAM
+
+
+class SlateNoteCreate(SlateNoteIn):
+    """A new note, about the slate or about one candidate on it."""
+
+    entry_id: UUID | None = None
+
+
+class SlateNoteOut(Out):
+    """A note on a slate."""
+
+    id: UUID
+    visibility: Visibility
+    content: str
+    created_at: datetime
+    updated_at: datetime | None
+    author: Person
+    files: list[AttachmentOut] = []
+
+
+class SlateCandidateOut(BaseModel):
+    """A candidate on a slate."""
+
+    id: UUID = Field(description="The place on the slate, not the candidate.")
+    candidate_id: UUID
+    display_name: str
+    current_title: str | None
+    current_employer: str | None
+    relationship_status: Relationship
+    stage: Stage
+    added_at: datetime
+    is_mine: bool
+    hidden_from: int = Field(
+        description="How many people can open the project but not this candidate. Yours only."
+    )
+    elsewhere: list[SlateRef] = Field(description="Other slates they are on that you may open.")
+    notes: list[SlateNoteOut]
+
+
+class SlateOut(BaseModel):
+    """A slate with everything on it that you may see."""
+
+    id: UUID
+    title: str
+    role: str | None
+    job_description: str | None
+    project_id: UUID
+    project: str
+    is_closed: bool
+    can_edit: bool
+    files: list[AttachmentOut]
+    notes: list[SlateNoteOut]
+    candidates: list[SlateCandidateOut]
+
+
+class SlateAddIn(In):
+    """Candidates to put on a slate."""
+
+    candidate_ids: list[UUID] = Field(min_length=1, max_length=1000)
+
+
+class StageIn(In):
+    """How far a candidate is."""
+
+    stage: Stage
 
 
 class RecentCandidate(BaseModel):

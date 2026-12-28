@@ -29,6 +29,9 @@ Progress: `STATUS.md`; update it with every milestone.
 - Candidates are private to their owner unless shared, for administrators too. Every query that lists,
   counts or matches candidates needs `actor.sees()`; single records go through `actor.allow`. Never hint
   that a private record exists; counts, such as those on tags, include only what the person may open.
+- Projects work the same way: queries need `actor.sees_project()`, single ones go through
+  `projects.find`. A slate shows only candidates that `actor.sees()`, and nothing about slates goes into a
+  candidate's history, search text or export.
 - What people without access own is "held": only administrators may open it. This is worked out from
   `users.is_active` in `access.py`, never stored. Ordinary lists use `sees(held=False)`.
 - Restricted notes must stay hidden from roles without `restricted_notes` in every path: lists,

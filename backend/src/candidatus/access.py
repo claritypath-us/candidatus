@@ -8,7 +8,15 @@ from sqlalchemy import ColumnElement, Select, and_, or_, select
 
 from candidatus.enums import ChangeSource, Role, Sharing
 from candidatus.errors import ConflictError, ForbiddenError, NotFoundError
-from candidatus.models import Candidate, CandidateShare, Document, GroupMember, User
+from candidatus.models import (
+    Candidate,
+    CandidateShare,
+    Document,
+    GroupMember,
+    Project,
+    ProjectShare,
+    User,
+)
 
 
 class Permission(StrEnum):
@@ -69,62 +77,62 @@ class Actor:
         """The groups this person is in."""
         return frozenset(group.id for group in self.user.groups)
 
-    def owns(self, candidate: Candidate) -> bool:
-        """Say whether a candidate belongs to this person.
+    def owns(self, record: Candidate | Project) -> bool:
+        """Say whether a candidate or project belongs to this person.
 
         Args:
-            candidate: The record.
+            record: The candidate or project.
 
         Returns:
             True if they are its owner.
         """
-        return candidate.owner_id == self.user.id
+        return record.owner_id == self.user.id
 
-    def holds(self, candidate: Candidate) -> bool:
-        """Say whether a candidate waits for this administrator, because its owner has left.
+    def holds(self, record: Candidate | Project) -> bool:
+        """Say whether a record waits for this administrator, because its owner has left.
 
         Args:
-            candidate: The record.
+            record: The candidate or project.
 
         Returns:
             True for administrators, while the owner's access is off.
         """
-        return self.can(Permission.MANAGE_USERS) and not candidate.owner.is_active
+        return self.can(Permission.MANAGE_USERS) and not record.owner.is_active
 
-    def _access(self, candidate: Candidate) -> Sharing:
-        """Work out how far a candidate is open to this person, whatever their role."""
-        if self.owns(candidate) or self.holds(candidate):
+    def _access(self, record: Candidate | Project) -> Sharing:
+        """Work out how far a record is open to this person, whatever their role."""
+        if self.owns(record) or self.holds(record):
             return Sharing.EDIT
-        if not candidate.owner.is_active:
+        if not record.owner.is_active:
             return Sharing.PRIVATE  # Held for administrators, however it was shared before.
         groups = self.groups
-        levels = {candidate.sharing, *(s.access for s in candidate.shares if s.group_id in groups)}
+        levels = {record.sharing, *(s.access for s in record.shares if s.group_id in groups)}
         for level in (Sharing.EDIT, Sharing.VIEW):
             if level in levels:
                 return level
         return Sharing.PRIVATE
 
-    def may_open(self, candidate: Candidate) -> bool:
-        """Say whether this person may see a candidate. Administrators see only what is held.
+    def may_open(self, record: Candidate | Project) -> bool:
+        """Say whether this person may see a record. Administrators see only what is held.
 
         Args:
-            candidate: The record.
+            record: The candidate or project.
 
         Returns:
             True for the owner, and for whoever it is shared with.
         """
-        return self._access(candidate) != Sharing.PRIVATE
+        return self._access(record) != Sharing.PRIVATE
 
-    def may_edit(self, candidate: Candidate) -> bool:
-        """Say whether this person may change a candidate.
+    def may_edit(self, record: Candidate | Project) -> bool:
+        """Say whether this person may change a record.
 
         Args:
-            candidate: The record.
+            record: The candidate or project.
 
         Returns:
             True if their role can edit, and they own it or it is shared with them for editing.
         """
-        return self.can(Permission.EDIT) and self._access(candidate) == Sharing.EDIT
+        return self.can(Permission.EDIT) and self._access(record) == Sharing.EDIT
 
     def allow(self, candidate: Candidate | None, *, edit: bool = False) -> Candidate:
         """Stop unless this person may open, or change, a candidate.
@@ -153,6 +161,47 @@ class Actor:
                     "Ask them if it needs a change."
                 )
         return candidate
+
+    def allow_project(self, project: Project | None, *, edit: bool = False) -> Project:
+        """Stop unless this person may open, or change, a project.
+
+        Args:
+            project: The project that was looked up, if there is one.
+            edit: True if they want to change it or anything in it.
+
+        Returns:
+            The same project.
+
+        Raises:
+            NotFoundError: If there is none, or it is private to someone else.
+            ForbiddenError: If they may only look at it.
+        """
+        if project is None or not self.may_open(project):
+            raise NotFoundError("That project does not exist.")
+        if edit:
+            self.require(Permission.EDIT)
+            if not self.may_edit(project):
+                raise ForbiddenError(f"{project.owner.name} shares this project for viewing only.")
+        return project
+
+    def sees_project(self, *, held: bool = True) -> ColumnElement[bool]:
+        """Build :meth:`may_open` as a condition for queries on ``Project``.
+
+        Args:
+            held: False to leave out projects of people who left, also for administrators.
+
+        Returns:
+            The condition. Every query that lists or counts projects or slates needs it.
+        """
+        through_group = (
+            select(ProjectShare.project_id)
+            .join(GroupMember, GroupMember.group_id == ProjectShare.group_id)
+            .where(GroupMember.user_id == self.user.id)
+        )
+        left = Project.owner_id.in_(_gone())
+        shared = or_(Project.sharing != Sharing.PRIVATE, Project.id.in_(through_group))
+        mine = or_(Project.owner_id == self.user.id, and_(shared, ~left))
+        return or_(mine, left) if held and self.can(Permission.MANAGE_USERS) else mine
 
     def _open_to_me(self, *levels: Sharing) -> ColumnElement[bool]:
         """Match this person's own candidates, and those shared with them at one of these levels."""

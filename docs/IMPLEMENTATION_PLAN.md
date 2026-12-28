@@ -10,7 +10,7 @@ One milestone at a time; each is reviewed before the next starts.
 | 3 | AI parsing, provider and model picker, review screen, sources, same-person check | Done |
 | 4 | Bulk import (ZIP, CSV, XLSX; pause, summary), near-duplicate files, merge | Done |
 | 5 | Embeddings, natural-language and Boolean search, evidence, saved searches, company and school names | Done |
-| 6 | Search assignments, matching, shortlists, follow-up tasks | Next |
+| 6 | Projects and slates with stages, notes and files: done. Matching and follow-up tasks: open | Next |
 | 7 | Dossier PDF, search report, full candidate export, restore drill, polish | |
 
 Also done on 2026-12-26, asked for by the owner: Google sign-in instead of passwords, and private

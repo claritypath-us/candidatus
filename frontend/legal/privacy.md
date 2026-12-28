@@ -39,8 +39,9 @@ including its Limited Use requirements.
 ## Information about candidates
 
 Users add information about candidates by uploading resumes and spreadsheets or by typing it. It can
-include names, contact details, work history, education, skills, notes, records of contact, and the
-uploaded resumes. We use it to provide the service: storing, organizing, searching and sharing candidate
+include names, contact details, work history, education, skills, notes, records of contact, references, the
+uploaded resumes, and other files that users attach. Users can also place candidates on lists for the
+positions they are filling, with notes and files about them. We use it to provide the service: storing, organizing, searching and sharing candidate
 records for recruiting.
 
 A candidate record is private to the user who owns it until that user shares it with a group or with
@@ -67,7 +68,7 @@ its own terms.
 | Service | Purpose |
 |---|---|
 | Google | Sign-in |
-| Neon | Database, including uploaded resumes |
+| Neon | Database, including uploaded resumes and files |
 | Modal | Running the application |
 | Cloudflare | Delivering and protecting the website |
 | GitHub Pages | Hosting the web pages; holds no candidate data |
@@ -92,7 +93,8 @@ guarantee that information will never be accessed without permission.
 
 ## Keeping and deleting information
 
-- **Candidate records** are kept until they are erased. Erasing removes the profile, its resumes and the
+- **Candidate records** are kept until they are erased. Erasing removes the profile, its resumes, attached files
+  and notes, its places on lists, and the
   personal values in the change log. The log keeps only the fact that a record was erased.
 - **User accounts** and the activity log are kept while needed to run the service and keep a record of
   changes. You can ask us to delete your account information. We may keep what we need for security or

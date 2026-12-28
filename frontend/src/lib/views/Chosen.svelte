@@ -4,6 +4,7 @@
   import Dialog from '../parts/Dialog.svelte';
   import Give from '../parts/Give.svelte';
   import Words from '../parts/Words.svelte';
+  import AddToSlate from './AddToSlate.svelte';
   import { app, attempt, loadLists, myGroups, notify, tagsInUse } from '../state.svelte';
 
   /** What can be done with the candidates chosen in the list. `selection` is ids, or a whole search. */
@@ -13,6 +14,7 @@
   let giving = $state(false);
   let sharing = $state(false);
   let tagging = $state(false);
+  let slating = $state(false);
   let tags = $state<string[]>([]);
   let audience = $state('');
   let level = $state<Schemas['Sharing']>('view');
@@ -54,10 +56,12 @@
   };
 </script>
 
+{#if selection.candidate_ids}<button type="button" class="btn-quiet" disabled={!count} onclick={() => (slating = true)}>Add to slate…</button>{/if}
 <button type="button" class="btn-quiet" disabled={!count} onclick={() => (tagging = true)}>Tag…</button>
 {#if others}<button type="button" class="btn-quiet" disabled={!count} onclick={() => (giving = true)}>Give to…</button>{/if}
 {#if !held}<button type="button" class="btn-quiet" disabled={!count} onclick={() => (sharing = true)}>Share…</button>{/if}
 
+{#if slating && selection.candidate_ids}<AddToSlate candidates={selection.candidate_ids} {ondone} onclose={() => (slating = false)} />{/if}
 {#if tagging}
   <Dialog title="Tag {people(count)}" onclose={() => (tagging = false)}>
     <form onsubmit={(event) => { event.preventDefault(); void tag(false); }} class="space-y-5">

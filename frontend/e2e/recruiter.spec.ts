@@ -70,14 +70,14 @@ test('a recruiter builds and searches the database', async ({ page, browser }) =
   await expect(page.getByText('Atlanta, United States')).toBeVisible();
 
   // Notes and contact.
-  await page.getByRole('link', { name: 'Notes and history' }).click();
+  await page.getByRole('link', { name: 'Notes, calls and files' }).click();
   await page.getByLabel('Note', { exact: true }).fill('Would move for a CEO seat');
   await page.getByLabel('About').selectOption('confidential');
   await page.getByRole('button', { name: 'Save note' }).click();
   await expect(page.getByText('Would move for a CEO seat')).toBeVisible();
-  await page.getByRole('button', { name: 'Log contact' }).first().click();
+  await page.getByRole('button', { name: 'Phone call' }).click();
   await page.getByLabel('Summary').fill('Talked about timing');
-  await page.getByRole('button', { name: 'Log contact' }).last().click();
+  await page.getByRole('button', { name: 'Log contact' }).click();
   await expect(page.getByText('Talked about timing')).toBeVisible();
   await expect(page.locator('summary', { hasText: 'Location country' })).toBeVisible();
   await shot(page, '4-history');
@@ -110,7 +110,7 @@ test('a recruiter builds and searches the database', async ({ page, browser }) =
 
   // A phone-sized screen shows everything without sideways scrolling.
   await page.setViewportSize({ width: 375, height: 800 });
-  for (const [name, path] of [['dashboard', '#/'], ['candidates', '#/candidates'], ['settings', '#/settings'], ['new', '#/new'], ['by hand', '#/new/by-hand']] as const) {
+  for (const [name, path] of [['dashboard', '#/'], ['projects', '#/projects'], ['candidates', '#/candidates'], ['settings', '#/settings'], ['new', '#/new'], ['by hand', '#/new/by-hand']] as const) {
     await page.goto(path);
     await page.waitForTimeout(300);
     await fits(page);
@@ -147,7 +147,7 @@ test('a recruiter builds and searches the database', async ({ page, browser }) =
   await expect(other.getByRole('heading', { name: 'María Santos' })).toBeVisible();
   await expect(other.getByText('You can look, but not edit.')).toBeVisible();
   await expect(other.getByRole('link', { name: 'Edit profile' })).toHaveCount(0);
-  await other.getByRole('link', { name: 'Notes and history' }).click();
+  await other.getByRole('link', { name: 'Notes, calls and files' }).click();
   await expect(other.getByText('Met at the Atlanta finance dinner')).toBeVisible();
   await expect(other.getByText('Would move for a CEO seat')).toHaveCount(0);
 
@@ -155,6 +155,7 @@ test('a recruiter builds and searches the database', async ({ page, browser }) =
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Candidates' }).click();
   await expect(page.getByRole('heading', { name: 'Candidates' })).toBeVisible();
   await page.getByRole('link', { name: 'María Santos' }).click();
+  await page.getByText('Archive, merge or delete').click();
   await page.getByRole('button', { name: 'Archive', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Archive' }).click();
   await page.getByRole('button', { name: 'Restore from archive' }).click();

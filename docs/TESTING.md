@@ -8,11 +8,13 @@ cd frontend && npm run check && npm test && npm run e2e
 - Back-end tests use the real PostgreSQL database `candidatus_test`; each parallel worker has its own
   schema.
 - Resume tests use invented resumes (`tests/samples.py`) and a stand-in for the AI model.
-- The browser tests build the pages, start the app on port 8022 with an empty schema, and follow a
+- The browser tests build the pages, start the app, and follow a
   recruiter from the first sign-in to erasing a candidate, from a resume to a saved profile, and from a ZIP and a
   spreadsheet to merged profiles, from an invitation through Google to shared candidates and searches, and
-  through groups, tags, transfers and someone leaving. Screenshots go to
+  through groups, tags, transfers and someone leaving, and from a project to its slates. Screenshots go to
   `frontend/test-results/screens`.
+- `npm run e2e` runs each file with its own server, ports (8022 and up) and empty schema, side by side, in
+  about half a minute. `npx playwright test e2e/<file>` runs one.
 - To test on another PostgreSQL version, start it in a container of its own with a database
   `candidatus_test` and both extensions, and set `CANDIDATUS_TEST_DATABASE_URL`. Neon runs 18; all
   back-end tests passed on it on 2026-12-27.

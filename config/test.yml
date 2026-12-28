@@ -2,8 +2,8 @@
 environment: test
 server:
   host: 127.0.0.1
-  port: 8022
-  public_url: http://127.0.0.1:8022   # Google sends people back here
+  port: ${CANDIDATUS_E2E_PORT:-8022}
+  public_url: http://127.0.0.1:${CANDIDATUS_E2E_PORT:-8022}   # Google sends people back here
   base_path: /candidatus
   static_dir: ../frontend/dist
   api_docs: true
@@ -19,8 +19,8 @@ auth:
   max_days: 7                 # signed out after this long, whatever the activity
   link_minutes: 60            # one-time links from `candidatus sign-in-link`
   google:                     # an empty id or secret is read from the vault
-    authorize_url: http://127.0.0.1:8023/google/authorize
-    token_url: http://127.0.0.1:8023/google/token
+    authorize_url: http://127.0.0.1:${CANDIDATUS_E2E_FAKES_PORT:-8023}/google/authorize
+    token_url: http://127.0.0.1:${CANDIDATUS_E2E_FAKES_PORT:-8023}/google/token
     client_id: e2e
     client_secret: e2e
     client_id_key: GOOGLE_CLIENT_ID
@@ -36,6 +36,8 @@ resumes:
   max_megabytes: 15
   max_pages: 30
   max_attempts: 3             # stop retrying a file that keeps crashing the reader
+attachments:
+  max_megabytes: 15           # each; they are kept in the database
 imports:
   max_zip_megabytes: 500
   max_files: 2000             # per ZIP archive

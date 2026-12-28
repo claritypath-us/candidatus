@@ -17,7 +17,16 @@ from candidatus import worker
 from candidatus.config import get_settings
 from candidatus.db import get_engine
 from candidatus.errors import AppError
-from candidatus.routers import auth, candidates, documents, imports, lists, searches, users
+from candidatus.routers import (
+    auth,
+    candidates,
+    documents,
+    imports,
+    lists,
+    projects,
+    searches,
+    users,
+)
 from candidatus.schemas import Problem
 
 log = logging.getLogger("candidatus")
@@ -125,7 +134,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="CANDIDATUS",
         description="Private candidate database for executive recruiters.",
-        version="0.5.0",
+        version="0.6.0",
         lifespan=_lifespan,
         openapi_url="/openapi.json" if settings.server.api_docs else None,
         responses={"4XX": {"model": Problem, "description": "What went wrong"}},
@@ -135,7 +144,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RequestValidationError, _invalid)
 
     api = APIRouter(prefix=f"{base}/api/v1")
-    for module in (auth, users, lists, candidates, documents, imports, searches):
+    for module in (auth, users, lists, candidates, projects, documents, imports, searches):
         api.include_router(module.router)
     app.include_router(api)
     app.get("/health", tags=["Health"], summary="Check the app and its database")(_health)

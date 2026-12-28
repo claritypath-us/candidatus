@@ -2,12 +2,14 @@
   import { onMount } from 'svelte';
   import { api, documentFile, message, type Schemas } from '../api';
   import { day, partial, period } from '../format';
-  import { career, contact, employees, options, relationship, relocation, revenue, term as termNames } from '../labels';
+  import { career, contact, employees, options, relationship, relocation, revenue, stage, term as termNames } from '../labels';
   import Confirm from '../parts/Confirm.svelte';
   import Dialog from '../parts/Dialog.svelte';
+  import OnSlates from '../parts/OnSlates.svelte';
   import Words from '../parts/Words.svelte';
   import { go, refine } from '../route.svelte';
   import { app, attempt, can, loadLists, tagsInUse } from '../state.svelte';
+  import AddToSlate from './AddToSlate.svelte';
   import CandidateForm from './CandidateForm.svelte';
   import EducationForm from './EducationForm.svelte';
   import History from './History.svelte';
@@ -30,6 +32,7 @@
   /** The tags while they are being changed. */
   let tagging = $state<string[] | null>(null);
   let busy = $state(false);
+  let slating = $state(false);
 
   const saveTags = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -88,11 +91,14 @@
   <header class="mb-5">
     <div class="flex flex-wrap items-start justify-between gap-4">
       <div class="min-w-0">
-        <h1 class="wrap-anywhere">{person.display_name}</h1>
+        <div class="flex flex-wrap items-center gap-x-2"><h1 class="wrap-anywhere">{person.display_name}</h1><OnSlates name={person.display_name} slates={person.slates} /></div>
         <p class="mt-1 text-lg wrap-anywhere">{[person.current_title, person.current_employer].filter(Boolean).join(' at ') || 'No current job'}</p>
         {#if place(person)}<p class="text-muted">{place(person)}</p>{/if}
       </div>
-      {#if person?.can_edit}<a class="btn" href="#/candidate/{id}/edit">Edit profile</a>{/if}
+      <div class="flex flex-wrap gap-3">
+        {#if can('edit')}<button type="button" class="btn-quiet" onclick={() => (slating = true)}>Add to a slate</button>{/if}
+        {#if person?.can_edit}<a class="btn" href="#/candidate/{id}/edit">Edit profile</a>{/if}
+      </div>
     </div>
     <div class="mt-3 flex flex-wrap items-center gap-2">
       {#if person?.can_edit}
@@ -106,7 +112,7 @@
   </header>
 
   <nav class="mb-6 flex gap-2" aria-label="Candidate">
-    {#each [['profile', 'Profile', ''], ['history', 'Notes and history', '/history']] as [key, label, path] (key)}
+    {#each [['profile', 'Profile', ''], ['history', 'Notes, calls and files', '/history']] as [key, label, path] (key)}
       <a href="#/candidate/{id}{path}" aria-current={(screen === 'history') === (key === 'history') ? 'page' : undefined} class="flex min-h-11 items-center border-b-3 border-transparent px-3 font-medium text-pine aria-[current=page]:border-pine">{label}</a>
     {/each}
   </nav>
@@ -159,6 +165,12 @@
 
       <div class="min-w-0 space-y-6">
         <Share person={one} onchanged={(saved) => (person = saved)} />
+        {#if one.slates.length}
+          <section class="panel">
+            <h2 class="mb-2">Slates</h2>
+            <ul class="rows">{#each one.slates as row (row.slate_id)}<li class="py-2"><a class="link wrap-anywhere" href="#/slate/{row.slate_id}">{row.title}</a><p class="hint">{row.project}{row.is_closed ? ' (closed)' : ''}, {stage[row.stage].toLowerCase()}</p></li>{/each}</ul>
+          </section>
+        {/if}
         <section class="panel">
           <h2 class="mb-2">Contact</h2>
           <dl class="space-y-2">
@@ -197,9 +209,11 @@
           {/if}
           <div class="mt-4 flex flex-col items-start gap-2">
             {#if person?.can_edit}<button type="button" class="btn-quiet" onclick={() => act('verify', 'Marked as checked today.')}>Mark as checked today</button>{/if}
+            {#if one.is_mine || can('delete') || (one.can_edit && can('archive'))}<details><summary class="link">Archive, merge or delete</summary><div class="flex flex-col items-start gap-2 pt-1">
             {#if one.is_mine && can('archive')}<a class="btn-quiet" href="#/merge/{id}">Merge with another profile</a>{/if}
             {#if one.can_edit && can('archive')}<button type="button" class="btn-quiet" onclick={() => (one.archived_at ? void act('restore', 'Restored.') : (asking = 'archive'))}>{one.archived_at ? 'Restore from archive' : 'Archive'}</button>{/if}
             {#if one.is_mine || can('delete')}<button type="button" class="link text-alert!" onclick={() => (asking = 'erase')}>Delete permanently</button>{/if}
+            </div></details>{/if}
           </div>
         </section>
       </div>
@@ -214,6 +228,7 @@
 {:else if asking && 'resume' in asking}<Confirm title="Remove this resume?" text="{asking.name} will be deleted for good. The details already on the profile stay." action="Remove" onyes={yes} onclose={() => (asking = null)} />
 {:else if asking && 'merge' in asking}<Confirm title="Undo this merge?" text="{asking.name} becomes a separate profile again, with the notes, contact and resumes it brought. Anything you added since then stays here." action="Undo merge" onyes={yes} onclose={() => (asking = null)} />
 {:else if asking}<Confirm title="Remove this entry?" text="{asking.name} will be removed from the profile. The history keeps a copy." action="Remove" onyes={yes} onclose={() => (asking = null)} />{/if}
+{#if slating}<AddToSlate candidates={[id]} ondone={load} onclose={() => (slating = false)} />{/if}
 {#if tagging}
   <Dialog title="Tags" onclose={() => (tagging = null)}>
     <form onsubmit={saveTags} class="space-y-5">

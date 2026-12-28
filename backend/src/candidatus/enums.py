@@ -13,7 +13,7 @@ class Role(StrEnum):
 
 
 class Sharing(StrEnum):
-    """Who besides the owner can open a candidate."""
+    """Who besides the owner can open a candidate or a project."""
 
     PRIVATE = "private"
     VIEW = "view"
@@ -85,7 +85,21 @@ class NoteType(StrEnum):
     CLIENT_FEEDBACK = "client_feedback"
     FOLLOW_UP = "follow_up"
     REFERRAL = "referral"
+    CASE_STUDY = "case_study"
     CONFIDENTIAL = "confidential"
+
+
+class Stage(StrEnum):
+    """How far a candidate is on one slate, separate from their general standing."""
+
+    CONSIDERING = "considering"
+    CONTACTED = "contacted"
+    INTERESTED = "interested"
+    INTERVIEWING = "interviewing"
+    PRESENTED = "presented"
+    OFFER = "offer"
+    PLACED = "placed"
+    DECLINED = "declined"
 
 
 class Visibility(StrEnum):

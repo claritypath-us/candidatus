@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Projects, for hiring one or more executives, with optional start and finish dates. Private until shared;
+  they can be closed, given to a colleague or deleted.
+- Slates in a project, one per position: job title, role, job description, notes and files. Candidates
+  on a slate have a stage, and notes and files that belong to that slate only.
+- A number after a candidate's name says how many (other) slates they are on, and lists them.
+- A private candidate on a shared slate is left out for others; the owner is told and can share them.
+- Files of any kind on notes, phone calls, references and case studies, with a button for each.
+- Simpler screens: rarely used filters are under "More filters", and archive, merge and delete are together.
+- The first visit after a quiet time says that the server is waking up. Modal starts the API from a
+  snapshot of its memory.
 - Privacy Policy and Terms of Service, linked from the sign-in page, which now also says what the app is.
 
 ## Online (2026-12-27)

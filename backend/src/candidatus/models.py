@@ -41,6 +41,7 @@ from candidatus.enums import (
     RevenueBand,
     Role,
     Sharing,
+    Stage,
     TermKind,
     TextMethod,
     Verification,
@@ -51,7 +52,7 @@ _CODES = (
     CareerStatus, ChangeSource, ContactKind, Direction, DocumentStatus, EmployeeBand,
     IdentityKind, ImportState, InteractionType, ItemStatus, NoteType, OrganizationKind,
     PassageKind, Relationship, Relocation,
-    RevenueBand, Role, Sharing, TermKind, TextMethod, Verification, Visibility,
+    RevenueBand, Role, Sharing, Stage, TermKind, TextMethod, Verification, Visibility,
 )  # fmt: skip
 
 
@@ -596,6 +597,136 @@ class CandidateMerge(Base):
     undo_request_id: Mapped[str | None]
     author: Mapped[User] = relationship()
     merged: Mapped[Candidate] = relationship(foreign_keys=[merged_id])
+
+
+class ProjectShare(Base):
+    """A group that may open a project. ``access`` is never private."""
+
+    __tablename__ = "project_shares"
+
+    project_id: Mapped[UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True
+    )
+    group_id: Mapped[UUID] = mapped_column(
+        ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    access: Mapped[Sharing]
+    group: Mapped[Group] = relationship()
+
+
+class Project(Base):
+    """Work to hire one or more executives. Owned and shared like a candidate."""
+
+    __tablename__ = "projects"
+    __table_args__ = (CheckConstraint("finishes_on >= starts_on", name="dates"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    name: Mapped[str]
+    client: Mapped[str | None]
+    description: Mapped[str | None]
+    starts_on: Mapped[date | None]
+    finishes_on: Mapped[date | None]
+    closed_at: Mapped[datetime | None]
+    owner_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    # What everyone who can sign in may do. Groups are in ``shares``.
+    sharing: Mapped[Sharing] = mapped_column(default=Sharing.PRIVATE)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    owner: Mapped[User] = relationship()
+    shares: Mapped[list[ProjectShare]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class Slate(Base):
+    """One position to fill in a project, with the people considered for it."""
+
+    __tablename__ = "slates"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    project_id: Mapped[UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
+    title: Mapped[str]
+    role: Mapped[str | None]
+    job_description: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    project: Mapped[Project] = relationship()
+
+
+class SlateCandidate(Base):
+    """A candidate on a slate. Lists show it only to people who may open the candidate too."""
+
+    __tablename__ = "slate_candidates"
+    __table_args__ = (UniqueConstraint("slate_id", "candidate_id"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    slate_id: Mapped[UUID] = mapped_column(ForeignKey("slates.id", ondelete="CASCADE"))
+    candidate_id: Mapped[UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), index=True
+    )
+    stage: Mapped[Stage] = mapped_column(default=Stage.CONSIDERING)
+    added_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    added_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    slate: Mapped[Slate] = relationship()
+    candidate: Mapped[Candidate] = relationship()
+
+
+class SlateNote(Base):
+    """A note on a slate, or on one candidate there. Never shown outside the slate."""
+
+    __tablename__ = "slate_notes"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    slate_id: Mapped[UUID] = mapped_column(ForeignKey("slates.id", ondelete="CASCADE"), index=True)
+    slate_candidate_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("slate_candidates.id", ondelete="CASCADE"), index=True
+    )
+    visibility: Mapped[Visibility]
+    content: Mapped[str]
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime | None]
+    author: Mapped[User] = relationship()
+
+
+class Attachment(Base):
+    """A file on a note, a logged contact, a slate or a slate's note; exactly one of these."""
+
+    __tablename__ = "attachments"
+    __table_args__ = (
+        CheckConstraint(
+            "num_nonnulls(note_id, interaction_id, slate_id, slate_note_id) = 1", name="one_parent"
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    note_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("candidate_notes.id", ondelete="CASCADE"), index=True
+    )
+    interaction_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("candidate_interactions.id", ondelete="CASCADE"), index=True
+    )
+    slate_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("slates.id", ondelete="CASCADE"), index=True
+    )
+    slate_note_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("slate_notes.id", ondelete="CASCADE"), index=True
+    )
+    filename: Mapped[str]
+    file_size: Mapped[int]
+    uploaded_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    uploaded_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class AttachmentFile(Base):
+    """The file itself. Kept apart so lists never load it."""
+
+    __tablename__ = "attachment_files"
+
+    attachment_id: Mapped[UUID] = mapped_column(
+        ForeignKey("attachments.id", ondelete="CASCADE"), primary_key=True
+    )
+    content: Mapped[bytes] = mapped_column(LargeBinary)
 
 
 class AppSetting(Base):

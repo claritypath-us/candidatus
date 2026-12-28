@@ -16,7 +16,7 @@
   onMount(load);
 
   const amount = (count: number, name: string) => `${count.toLocaleString()} ${name}${count === 1 ? '' : 's'}`;
-  const contents = (one: Held) => [one.candidates && amount(one.candidates, 'candidate'), one.documents.length && amount(one.documents.length, 'unchecked resume'), one.imports && amount(one.imports, 'import')].filter(Boolean).join(', ');
+  const contents = (one: Held) => [one.candidates && amount(one.candidates, 'candidate'), one.projects && amount(one.projects, 'project'), one.documents.length && amount(one.documents.length, 'unchecked resume'), one.imports && amount(one.imports, 'import')].filter(Boolean).join(', ');
   const give = async (from: Held, to: { id: string; name: string }) => {
     if (await attempt(async () => { await api.post(`/users/${from.owner.id}/hand-over`, { owner_id: to.id }); await load(); }, `${to.name} has everything ${from.owner.name} left.`)) giving = null;
   };
@@ -34,6 +34,7 @@
         <div class="flex flex-wrap items-center gap-3">
           <div class="mr-auto min-w-0"><h2>{one.owner.name}</h2><p class="hint">{contents(one)}</p></div>
           {#if one.candidates}<a class="btn-quiet" href="#/candidates?owner={one.owner.id}&scope=held">Look through candidates</a>{/if}
+          {#if one.projects}<a class="btn-quiet" href="#/projects?held=true">Look through projects</a>{/if}
           <button type="button" class="btn" onclick={() => (giving = one)}>Give everything to…</button>
         </div>
         {#if one.documents.length}

@@ -32,4 +32,10 @@ app on this machine; they are off online.
   `POST /search/understand` turns a question into filters without searching. `/searches` keeps them.
 - `/organizations` lists company and school names; `join`, `different` and `separate` clean them up.
 
-Assignments and dossiers from the spec arrive with their milestones.
+- `/projects` and `/slates` manage projects, their slates and `/slates/{id}/candidates`. `PATCH
+  /slate-candidates/{id}` sets the stage. `POST /slate-candidates/{id}/share` lets the people a project is
+  shared with look at that candidate.
+- `POST /attachments` keeps a file: send `parent` (`note_id`, `interaction_id`, `slate_id` or
+  `slate_note_id`) and `parent_id`.
+
+Matching and dossiers from the spec arrive with their milestones.

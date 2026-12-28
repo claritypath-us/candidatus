@@ -73,7 +73,8 @@ export async function enter(me: Schemas['Me']): Promise<void> {
 /** Picks up an existing session when the page opens. */
 export async function resume(): Promise<void> {
   try {
-    await enter(await api.get<Schemas['Me']>('/auth/me'));
+    // Together, because every trip to a server that has to wake up is slow.
+    [app.me] = await Promise.all([api.get<Schemas['Me']>('/auth/me'), loadLists()]);
   } catch {
     app.me = null; // The sign-in screen explains the rest.
   }

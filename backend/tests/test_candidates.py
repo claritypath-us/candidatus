@@ -170,8 +170,8 @@ def test_interactions_set_last_contact(admin, add):
             f"{path}/interactions", json={"interaction_type": kind, "occurred_on": day}
         ).status_code
     )
-    assert log("call", "2020-05-01") == 204
-    assert log("resume_received", "2021-05-01") == 204
+    assert log("call", "2020-05-01") == 201
+    assert log("resume_received", "2021-05-01") == 201
     assert log("call", "2999-01-01") == 422
     assert admin.get(path).json()["last_contact_on"] == "2020-05-01"
 

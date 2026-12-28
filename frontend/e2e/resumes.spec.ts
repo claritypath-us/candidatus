@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import { expect, test, type Page } from '@playwright/test';
-import { adminLink, fits, join, shot } from './helpers';
+import { FAKES, adminLink, fits, join, shot } from './helpers';
 
 const MODEL = 'gemma-4-26B-A4B-it-qat-UD-Q4_K_XL';
 const LINES = [
@@ -31,7 +31,7 @@ test.beforeAll(async () => {
       }));
     });
   });
-  await new Promise<void>((done) => server.listen(8023, '127.0.0.1', done));
+  await new Promise<void>((done) => server.listen(FAKES, '127.0.0.1', done));
 });
 test.afterAll(() => { server.close(); });
 

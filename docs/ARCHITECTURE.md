@@ -50,4 +50,6 @@ Only one reader may run: on starting, it puts resumes that were being read back 
   copies share a MinHash fingerprint. The app only flags them; a person decides.
 - **A merge copies details and moves notes, contact and resumes.** The other record stays unchanged
   and hidden, so nothing is lost and the merge can be undone.
+- **A slate shows a candidate only to people who may open both** the project and the candidate
+  (`services/slates.py`). A merge moves places on slates, and undoing it gives them back.
 - **On this machine, its own database on the shared Postgres server**, with a login that can reach nothing else there.

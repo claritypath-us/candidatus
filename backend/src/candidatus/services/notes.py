@@ -18,7 +18,7 @@ from candidatus.schemas import (
     NoteIn,
     NoteOut,
 )
-from candidatus.services import audit, identity
+from candidatus.services import audit, identity, related
 from candidatus.services.index import reindex
 
 _MAX_CHANGES = 500
@@ -30,7 +30,7 @@ def _check_visibility(actor: Actor, visibility: Visibility) -> None:
         actor.require(Permission.RESTRICTED_NOTES)
 
 
-def add(db: Session, actor: Actor, candidate_id: UUID, data: NoteIn) -> None:
+def add(db: Session, actor: Actor, candidate_id: UUID, data: NoteIn) -> UUID:
     """Add a note.
 
     Args:
@@ -38,6 +38,9 @@ def add(db: Session, actor: Actor, candidate_id: UUID, data: NoteIn) -> None:
         actor: The signed-in person.
         candidate_id: Who it is about.
         data: The note.
+
+    Returns:
+        The note's id.
     """
     actor.require(Permission.EDIT)
     _check_visibility(actor, data.visibility)
@@ -46,6 +49,7 @@ def add(db: Session, actor: Actor, candidate_id: UUID, data: NoteIn) -> None:
     db.add(note)
     db.flush()
     _record(db, actor, note, "added")
+    return note.id
 
 
 def edit(db: Session, actor: Actor, note_id: UUID, data: NoteIn) -> None:
@@ -106,7 +110,7 @@ def _record(
     reindex(db, [note.candidate_id])
 
 
-def log_interaction(db: Session, actor: Actor, candidate_id: UUID, data: InteractionIn) -> None:
+def log_interaction(db: Session, actor: Actor, candidate_id: UUID, data: InteractionIn) -> UUID:
     """Log a call, email, meeting or other contact.
 
     Args:
@@ -114,12 +118,16 @@ def log_interaction(db: Session, actor: Actor, candidate_id: UUID, data: Interac
         actor: The signed-in person.
         candidate_id: Who it was with.
         data: What happened.
+
+    Returns:
+        The entry's id.
     """
     actor.allow(db.get(Candidate, candidate_id), edit=True)
     row = Interaction(candidate_id=candidate_id, created_by=actor.user.id, **data.model_dump())
     db.add(row)
     db.flush()
     audit.record(db, actor, "logged", "interaction", entity_id=row.id, candidate_id=candidate_id)
+    return row.id
 
 
 def remove_interaction(db: Session, actor: Actor, interaction_id: UUID) -> None:
@@ -162,9 +170,13 @@ def visible_notes(db: Session, actor: Actor, candidate_id: UUID) -> list[NoteOut
     query = select(Note).where(Note.candidate_id == candidate_id).options(joinedload(Note.author))
     if not actor.can(Permission.RESTRICTED_NOTES):
         query = query.where(Note.visibility == Visibility.TEAM)
-    return [
+    notes = [
         NoteOut.model_validate(note) for note in db.scalars(query.order_by(Note.created_at.desc()))
     ]
+    files = related.files(db, "note_id", [note.id for note in notes])
+    for note in notes:
+        note.files = files.get(note.id, [])
+    return notes
 
 
 def history(db: Session, actor: Actor, candidate_id: UUID) -> History:
@@ -179,12 +191,18 @@ def history(db: Session, actor: Actor, candidate_id: UUID) -> History:
         Everything this person may see; only the latest changes if there are very many.
     """
     actor.allow(db.get(Candidate, candidate_id))
-    contact = db.scalars(
-        select(Interaction)
-        .where(Interaction.candidate_id == candidate_id)
-        .options(joinedload(Interaction.author))
-        .order_by(Interaction.occurred_on.desc(), Interaction.created_at.desc())
-    )
+    contact = [
+        InteractionOut.model_validate(row)
+        for row in db.scalars(
+            select(Interaction)
+            .where(Interaction.candidate_id == candidate_id)
+            .options(joinedload(Interaction.author))
+            .order_by(Interaction.occurred_on.desc(), Interaction.created_at.desc())
+        )
+    ]
+    files = related.files(db, "interaction_id", [row.id for row in contact])
+    for entry in contact:
+        entry.files = files.get(entry.id, [])
     query = (
         select(AuditEntry)
         .where(AuditEntry.candidate_id.in_(identity.family(db, candidate_id)))
@@ -196,7 +214,7 @@ def history(db: Session, actor: Actor, candidate_id: UUID) -> History:
         query = query.where(AuditEntry.restricted.is_(False))
     return History(
         notes=visible_notes(db, actor, candidate_id),
-        interactions=[InteractionOut.model_validate(row) for row in contact],
+        interactions=contact,
         changes=[
             ChangeOut(
                 id=row.id,

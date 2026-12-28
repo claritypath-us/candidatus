@@ -1,10 +1,11 @@
 <script lang="ts">
   import { api, message, type Schemas } from '../api';
-  import { moment } from '../format';
+  import { moment, span } from '../format';
   import { can } from '../state.svelte';
 
   const load = api.get<Schemas['Dashboard']>('/dashboard');
-  const OBJECT: Record<string, string> = { candidate: '', position: ' a job for', education: ' education for', note: ' a note on', interaction: ' contact with', document: ' a resume for' };
+  const projects = api.get<Schemas['ProjectRow'][]>('/projects').then((rows) => rows.filter((row) => !row.closed_at).slice(0, 6));
+  const OBJECT: Record<string, string> = { candidate: '', position: ' a job for', education: ' education for', note: ' a note on', interaction: ' contact with', document: ' a resume for', file: ' a file for' };
 
   /** Describes a change, such as "Pat added a note on Ana Ruiz". */
   const verb = (item: Schemas['Activity']) => `${item.user ?? 'System'} ${item.action}${item.action === 'merged' ? ' another profile into' : (OBJECT[item.entity] ?? '')}`;
@@ -45,6 +46,14 @@
         </div>
       {/each}
     </dl>
+    {#await projects then rows}
+      {#if rows.length}
+        <section class="panel mb-6">
+          <div class="mb-2 flex items-center justify-between gap-3"><h2>Open projects</h2><a class="link" href="#/projects">All projects</a></div>
+          <ul class="rows">{#each rows as row (row.id)}<li class="py-3"><a class="font-medium underline underline-offset-3 wrap-anywhere" href="#/project/{row.id}">{row.name}</a><span class="hint block">{[row.client, span(row.starts_on, row.finishes_on), `${row.slates.length} ${row.slates.length === 1 ? 'slate' : 'slates'}`].filter(Boolean).join(' · ')}</span></li>{/each}</ul>
+        </section>
+      {/if}
+    {:catch error}<p class="error mb-6" role="alert">{message(error)}</p>{/await}
     <div class="grid gap-6 md:grid-cols-2">
       <section class="panel">
         <h2 class="mb-2">Recently opened</h2>

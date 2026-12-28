@@ -892,6 +892,354 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/candidatus/api/v1/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Projects
+         * @description Your projects and those shared with you; or, for administrators, those of leavers.
+         */
+        get: operations["list_projects_candidatus_api_v1_projects_get"];
+        put?: never;
+        /**
+         * Create Project
+         * @description Create a project. It is private to you until you share it.
+         */
+        post: operations["create_project_candidatus_api_v1_projects_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/projects/{project_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Project
+         * @description A project with its slates.
+         */
+        get: operations["get_project_candidatus_api_v1_projects__project_id__get"];
+        /**
+         * Update Project
+         * @description Replace a project's details.
+         */
+        put: operations["update_project_candidatus_api_v1_projects__project_id__put"];
+        post?: never;
+        /**
+         * Remove Project
+         * @description Delete a project with its slates, their notes and files. Candidates stay. Owner only.
+         */
+        delete: operations["remove_project_candidatus_api_v1_projects__project_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/projects/{project_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Project
+         * @description Close a finished project. Nothing is removed.
+         */
+        post: operations["close_project_candidatus_api_v1_projects__project_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/projects/{project_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen Project
+         * @description Open a closed project again.
+         */
+        post: operations["reopen_project_candidatus_api_v1_projects__project_id__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/projects/{project_id}/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Share Project
+         * @description Let a group or everyone open a project, or stop that. Its candidates are not shared.
+         */
+        put: operations["share_project_candidatus_api_v1_projects__project_id__sharing_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/projects/{project_id}/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give Project
+         * @description Make someone else the owner.
+         */
+        put: operations["give_project_candidatus_api_v1_projects__project_id__owner_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/projects/{project_id}/slates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Slate
+         * @description Add a slate: one position to fill.
+         */
+        post: operations["create_slate_candidatus_api_v1_projects__project_id__slates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/slates/{slate_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Slate
+         * @description A slate with its candidates, notes and files.
+         */
+        get: operations["get_slate_candidatus_api_v1_slates__slate_id__get"];
+        /**
+         * Update Slate
+         * @description Replace a slate's details.
+         */
+        put: operations["update_slate_candidatus_api_v1_slates__slate_id__put"];
+        post?: never;
+        /**
+         * Remove Slate
+         * @description Delete a slate with its notes and files. Candidates stay.
+         */
+        delete: operations["remove_slate_candidatus_api_v1_slates__slate_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/slates/{slate_id}/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add To Slate
+         * @description Put candidates on a slate. Those already on it stay as they are.
+         */
+        post: operations["add_to_slate_candidatus_api_v1_slates__slate_id__candidates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/slate-candidates/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove From Slate
+         * @description Take a candidate off a slate, with the notes about them there.
+         */
+        delete: operations["remove_from_slate_candidatus_api_v1_slate_candidates__entry_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Set Stage
+         * @description Change how far a candidate is on a slate.
+         */
+        patch: operations["set_stage_candidatus_api_v1_slate_candidates__entry_id__patch"];
+        trace?: never;
+    };
+    "/candidatus/api/v1/slate-candidates/{entry_id}/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Share Slate Candidate
+         * @description Let the groups that can open the project look at this candidate. Candidate's owner only.
+         */
+        post: operations["share_slate_candidate_candidatus_api_v1_slate_candidates__entry_id__share_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/slates/{slate_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Slate Note
+         * @description Write a note on a slate, or about one candidate there.
+         */
+        post: operations["add_slate_note_candidatus_api_v1_slates__slate_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/slate-notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Slate Note
+         * @description Change a slate's note. Only its author or an administrator may.
+         */
+        put: operations["update_slate_note_candidatus_api_v1_slate_notes__note_id__put"];
+        post?: never;
+        /**
+         * Remove Slate Note
+         * @description Delete a slate's note and its files. Only its author or an administrator may.
+         */
+        delete: operations["remove_slate_note_candidatus_api_v1_slate_notes__note_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Attachment
+         * @description Keep a file of any kind with a note, a logged contact, a slate or a slate's note.
+         */
+        post: operations["add_attachment_candidatus_api_v1_attachments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/attachments/{attachment_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Attachment
+         * @description The file. PDFs and pictures open in the browser; others download.
+         */
+        get: operations["get_attachment_candidatus_api_v1_attachments__attachment_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidatus/api/v1/attachments/{attachment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Attachment
+         * @description Delete a file.
+         */
+        delete: operations["remove_attachment_candidatus_api_v1_attachments__attachment_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/candidatus/api/v1/documents": {
         parameters: {
             query?: never;
@@ -1630,6 +1978,44 @@ export interface components {
              */
             preferred_models: string[];
         };
+        /**
+         * AttachmentOut
+         * @description A file on a note, a logged contact or a slate.
+         */
+        AttachmentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Filename */
+            filename: string;
+            /** File Size */
+            file_size: number;
+            /**
+             * Uploaded At
+             * Format: date-time
+             */
+            uploaded_at: string;
+        };
+        /** Body_add_attachment_candidatus_api_v1_attachments_post */
+        Body_add_attachment_candidatus_api_v1_attachments_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+            /**
+             * Parent
+             * @enum {string}
+             */
+            parent: "note_id" | "interaction_id" | "slate_id" | "slate_note_id";
+            /**
+             * Parent Id
+             * Format: uuid
+             */
+            parent_id: string;
+        };
         /** Body_add_import_file_candidatus_api_v1_imports__import_id__files_post */
         Body_add_import_file_candidatus_api_v1_imports__import_id__files_post: {
             /**
@@ -1913,6 +2299,11 @@ export interface components {
              * @description Records merged into this one, latest first.
              */
             merges: components["schemas"]["MergeOut"][];
+            /**
+             * Slates
+             * @description Slates they are on. Only those you may open.
+             */
+            slates: components["schemas"]["SlateRef"][];
         };
         /**
          * CandidatePage
@@ -1967,6 +2358,11 @@ export interface components {
              * @description Whether anyone but the owner can open it.
              */
             is_shared: boolean;
+            /**
+             * Slates
+             * @description Only slates that you may open.
+             */
+            slates: components["schemas"]["SlateRef"][];
             /** Evidence */
             evidence: components["schemas"]["Evidence"][];
         };
@@ -2096,6 +2492,17 @@ export interface components {
             /** Value */
             value: string;
             verification: components["schemas"]["Verification"];
+        };
+        /**
+         * Created
+         * @description What was just made.
+         */
+        Created: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /**
          * Dashboard
@@ -2544,6 +2951,8 @@ export interface components {
             owner: components["schemas"]["Person"];
             /** Candidates */
             candidates: number;
+            /** Projects */
+            projects: number;
             /** Imports */
             imports: number;
             /**
@@ -2710,6 +3119,11 @@ export interface components {
              */
             created_at: string;
             author: components["schemas"]["Person"];
+            /**
+             * Files
+             * @default []
+             */
+            files: components["schemas"]["AttachmentOut"][];
         };
         /**
          * InteractionType
@@ -2921,13 +3335,18 @@ export interface components {
             /** Updated At */
             updated_at: string | null;
             author: components["schemas"]["Person"];
+            /**
+             * Files
+             * @default []
+             */
+            files: components["schemas"]["AttachmentOut"][];
         };
         /**
          * NoteType
          * @description What a note is about.
          * @enum {string}
          */
-        NoteType: "general" | "career_interest" | "compensation" | "availability" | "relocation" | "interview" | "assessment" | "reference" | "client_feedback" | "follow_up" | "referral" | "confidential";
+        NoteType: "general" | "career_interest" | "compensation" | "availability" | "relocation" | "interview" | "assessment" | "reference" | "client_feedback" | "follow_up" | "referral" | "case_study" | "confidential";
         /**
          * OrganizationKind
          * @description What an organization is to a candidate.
@@ -3150,6 +3569,103 @@ export interface components {
             };
         };
         /**
+         * ProjectIn
+         * @description Work to hire one or more executives.
+         */
+        ProjectIn: {
+            /** Name */
+            name: string;
+            /** Client */
+            client?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Starts On */
+            starts_on?: string | null;
+            /** Finishes On */
+            finishes_on?: string | null;
+        };
+        /**
+         * ProjectOut
+         * @description A project and who may open it.
+         */
+        ProjectOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Client */
+            client: string | null;
+            /** Description */
+            description: string | null;
+            /** Starts On */
+            starts_on: string | null;
+            /** Finishes On */
+            finishes_on: string | null;
+            /** Closed At */
+            closed_at: string | null;
+            owner: components["schemas"]["Person"];
+            /** Is Mine */
+            is_mine: boolean;
+            /**
+             * Is Held
+             * @description The owner has left, so only administrators can open it.
+             */
+            is_held: boolean;
+            /** Is Shared */
+            is_shared: boolean;
+            /** Can Edit */
+            can_edit: boolean;
+            /** Slates */
+            slates: components["schemas"]["SlateRow"][];
+            /** @description What everyone who can sign in may do. */
+            sharing: components["schemas"]["Sharing"];
+            /**
+             * Shares
+             * @description Groups it is shared with. Empty unless yours.
+             */
+            shares: components["schemas"]["ShareOut"][];
+        };
+        /**
+         * ProjectRow
+         * @description A project in a list.
+         */
+        ProjectRow: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Client */
+            client: string | null;
+            /** Description */
+            description: string | null;
+            /** Starts On */
+            starts_on: string | null;
+            /** Finishes On */
+            finishes_on: string | null;
+            /** Closed At */
+            closed_at: string | null;
+            owner: components["schemas"]["Person"];
+            /** Is Mine */
+            is_mine: boolean;
+            /**
+             * Is Held
+             * @description The owner has left, so only administrators can open it.
+             */
+            is_held: boolean;
+            /** Is Shared */
+            is_shared: boolean;
+            /** Can Edit */
+            can_edit: boolean;
+            /** Slates */
+            slates: components["schemas"]["SlateRow"][];
+        };
+        /**
          * Question
          * @description A question such as "CFOs in Texas who took a company public".
          */
@@ -3369,7 +3885,7 @@ export interface components {
         };
         /**
          * Sharing
-         * @description Who besides the owner can open a candidate.
+         * @description Who besides the owner can open a candidate or a project.
          * @enum {string}
          */
         Sharing: "private" | "view" | "edit";
@@ -3412,6 +3928,196 @@ export interface components {
             reason: string;
         };
         /**
+         * SlateAddIn
+         * @description Candidates to put on a slate.
+         */
+        SlateAddIn: {
+            /** Candidate Ids */
+            candidate_ids: string[];
+        };
+        /**
+         * SlateCandidateOut
+         * @description A candidate on a slate.
+         */
+        SlateCandidateOut: {
+            /**
+             * Id
+             * Format: uuid
+             * @description The place on the slate, not the candidate.
+             */
+            id: string;
+            /**
+             * Candidate Id
+             * Format: uuid
+             */
+            candidate_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Current Title */
+            current_title: string | null;
+            /** Current Employer */
+            current_employer: string | null;
+            relationship_status: components["schemas"]["Relationship"];
+            stage: components["schemas"]["Stage"];
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            /** Is Mine */
+            is_mine: boolean;
+            /**
+             * Hidden From
+             * @description How many people can open the project but not this candidate. Yours only.
+             */
+            hidden_from: number;
+            /**
+             * Elsewhere
+             * @description Other slates they are on that you may open.
+             */
+            elsewhere: components["schemas"]["SlateRef"][];
+            /** Notes */
+            notes: components["schemas"]["SlateNoteOut"][];
+        };
+        /**
+         * SlateIn
+         * @description A position to fill.
+         */
+        SlateIn: {
+            /** Title */
+            title: string;
+            /** Role */
+            role?: string | null;
+            /** Job Description */
+            job_description?: string | null;
+        };
+        /**
+         * SlateNoteCreate
+         * @description A new note, about the slate or about one candidate on it.
+         */
+        SlateNoteCreate: {
+            /** Content */
+            content: string;
+            /** @default team */
+            visibility: components["schemas"]["Visibility"];
+            /** Entry Id */
+            entry_id?: string | null;
+        };
+        /**
+         * SlateNoteIn
+         * @description A note that stays with a slate.
+         */
+        SlateNoteIn: {
+            /** Content */
+            content: string;
+            /** @default team */
+            visibility: components["schemas"]["Visibility"];
+        };
+        /**
+         * SlateNoteOut
+         * @description A note on a slate.
+         */
+        SlateNoteOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            visibility: components["schemas"]["Visibility"];
+            /** Content */
+            content: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Updated At */
+            updated_at: string | null;
+            author: components["schemas"]["Person"];
+            /**
+             * Files
+             * @default []
+             */
+            files: components["schemas"]["AttachmentOut"][];
+        };
+        /**
+         * SlateOut
+         * @description A slate with everything on it that you may see.
+         */
+        SlateOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Role */
+            role: string | null;
+            /** Job Description */
+            job_description: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project */
+            project: string;
+            /** Is Closed */
+            is_closed: boolean;
+            /** Can Edit */
+            can_edit: boolean;
+            /** Files */
+            files: components["schemas"]["AttachmentOut"][];
+            /** Notes */
+            notes: components["schemas"]["SlateNoteOut"][];
+            /** Candidates */
+            candidates: components["schemas"]["SlateCandidateOut"][];
+        };
+        /**
+         * SlateRef
+         * @description A slate that a candidate is on.
+         */
+        SlateRef: {
+            /**
+             * Slate Id
+             * Format: uuid
+             */
+            slate_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project */
+            project: string;
+            stage: components["schemas"]["Stage"];
+            /** Is Closed */
+            is_closed: boolean;
+        };
+        /**
+         * SlateRow
+         * @description A slate in a project.
+         */
+        SlateRow: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Role */
+            role: string | null;
+            /**
+             * Candidates
+             * @description How many of its candidates you may open.
+             */
+            candidates: number;
+        };
+        /**
          * Source
          * @description The line of the resume that a value came from.
          */
@@ -3420,6 +4126,19 @@ export interface components {
             page: number;
             /** Text */
             text: string;
+        };
+        /**
+         * Stage
+         * @description How far a candidate is on one slate, separate from their general standing.
+         * @enum {string}
+         */
+        Stage: "considering" | "contacted" | "interested" | "interviewing" | "presented" | "offer" | "placed" | "declined";
+        /**
+         * StageIn
+         * @description How far a candidate is.
+         */
+        StageIn: {
+            stage: components["schemas"]["Stage"];
         };
         /**
          * TagCount
@@ -5263,11 +5982,13 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            204: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
             };
             /** @description What went wrong */
             "4XX": {
@@ -5358,11 +6079,13 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            204: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
             };
             /** @description What went wrong */
             "4XX": {
@@ -5381,6 +6104,745 @@ export interface operations {
             header?: never;
             path: {
                 interaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_projects_candidatus_api_v1_projects_get: {
+        parameters: {
+            query?: {
+                held?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRow"][];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_project_candidatus_api_v1_projects_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_project_candidatus_api_v1_projects__project_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_project_candidatus_api_v1_projects__project_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_project_candidatus_api_v1_projects__project_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    close_project_candidatus_api_v1_projects__project_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    reopen_project_candidatus_api_v1_projects__project_id__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    share_project_candidatus_api_v1_projects__project_id__sharing_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    give_project_candidatus_api_v1_projects__project_id__owner_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_slate_candidatus_api_v1_projects__project_id__slates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlateOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_slate_candidatus_api_v1_slates__slate_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlateOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_slate_candidatus_api_v1_slates__slate_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlateOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_slate_candidatus_api_v1_slates__slate_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_to_slate_candidatus_api_v1_slates__slate_id__candidates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlateAddIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Changed"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_from_slate_candidatus_api_v1_slate_candidates__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlateOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_stage_candidatus_api_v1_slate_candidates__entry_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlateOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    share_slate_candidate_candidatus_api_v1_slate_candidates__entry_id__share_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlateOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_slate_note_candidatus_api_v1_slates__slate_id__notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlateNoteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_slate_note_candidatus_api_v1_slate_notes__note_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlateNoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_slate_note_candidatus_api_v1_slate_notes__note_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_attachment_candidatus_api_v1_attachments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_add_attachment_candidatus_api_v1_attachments_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentOut"];
+                };
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_attachment_candidatus_api_v1_attachments__attachment_id__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description What went wrong */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_attachment_candidatus_api_v1_attachments__attachment_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: string;
             };
             cookie?: never;
         };

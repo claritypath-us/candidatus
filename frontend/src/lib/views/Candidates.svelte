@@ -5,6 +5,7 @@
   import { day } from '../format';
   import { options, relationship, words } from '../labels';
   import Dialog from '../parts/Dialog.svelte';
+  import OnSlates from '../parts/OnSlates.svelte';
   import Terms from '../parts/Terms.svelte';
   import Words from '../parts/Words.svelte';
   import { refine, route } from '../route.svelte';
@@ -83,6 +84,14 @@
     add('added_to', `Added to ${now.added_to}`);
     add('hide_archived', 'Without archived');
     return found;
+  });
+  /** Whether any filter under "More filters" is in use, so that it starts open. */
+  const rare = $derived.by(() => {
+    const now = filters;
+    const start = blank();
+    const kinds: string[] = KINDS.slice(3).map(([kind]) => kind);
+    return (['education', 'min_years', 'owner', 'contacted_since', 'not_contacted_since', 'added_from', 'added_to', 'ma', 'board', 'hide_archived'] as const).some((name) => now[name] !== start[name])
+      || now.term.some((id) => kinds.includes(app.terms.find((term) => term.id === id)?.kind ?? ''));
   });
   const pages = $derived(result ? Math.max(1, Math.ceil(result.total / result.page_size)) : 1);
 
@@ -182,6 +191,9 @@
 {/if}
 {#if open}
   <section id="filters" class="panel mb-6" aria-label="Filters">
+    {#snippet terms(kind: Schemas['TermKind'], name: string)}
+        <Terms label={name} {kind} bind:values={() => filters.term.filter((id) => app.terms.find((term) => term.id === id)?.kind === kind), (ids) => (filters.term = [...filters.term.filter((id) => app.terms.find((term) => term.id === id)?.kind !== kind), ...ids])} />
+    {/snippet}
     {#if meaning?.on || filters.about}
       <!-- Used once typing is finished, because every search by meaning goes to the provider. -->
       <label class="field mb-1"><span>What they have done, in your own words</span><input value={filters.about} onchange={(event) => (filters.about = event.currentTarget.value)} maxlength="300" placeholder="Turned around a struggling manufacturer" /></label>
@@ -194,9 +206,17 @@
       </div>
       <label class="field"><span>Employer, now or before</span><input bind:value={filters.employer} /></label>
       <label class="field"><span>City, state or country</span><input bind:value={filters.location} /></label>
-      {#each KINDS as [kind, name] (kind)}
-        <Terms label={name} {kind} bind:values={() => filters.term.filter((id) => app.terms.find((term) => term.id === id)?.kind === kind), (ids) => (filters.term = [...filters.term.filter((id) => app.terms.find((term) => term.id === id)?.kind !== kind), ...ids])} />
-      {/each}
+      {#each KINDS.slice(0, 3) as [kind, name] (kind)}{@render terms(kind, name)}{/each}
+    </div>
+    <fieldset class="mt-5"><legend class="font-medium">Status (any of these)</legend>
+      <div class="flex flex-wrap gap-x-6">{#each options(relationship) as [code, name] (code)}<label class="tick"><input type="checkbox" value={code} bind:group={filters.status} />{name}</label>{/each}</div>
+    </fieldset>
+    {#if app.tags.length}
+      <div class="mt-4 max-w-xl"><Words label="Tags (all of these)" existing suggestions={tagsInUse()} bind:values={() => app.tags.filter((tag) => filters.tag.includes(tag.id)).map((tag) => tag.name), (names) => (filters.tag = app.tags.filter((tag) => names.includes(tag.name)).map((tag) => tag.id))} /></div>
+    {/if}
+    <details class="mt-4" open={untrack(() => rare)}><summary class="link">More filters</summary>
+    <div class="grid gap-5 pt-3 md:grid-cols-2 xl:grid-cols-3">
+      {#each KINDS.slice(3) as [kind, name] (kind)}{@render terms(kind, name)}{/each}
       <label class="field"><span>School or qualification</span><input bind:value={filters.education} /></label>
       <label class="field"><span>Career of at least (years)</span><input type="number" min="0" max="80" bind:value={() => filters.min_years, (years) => (filters.min_years = String(years ?? ''))} /></label>
       <label class="field"><span>Owner</span><select bind:value={filters.owner}><option value="">Anyone</option>{#each app.people as person (person.id)}<option value={person.id}>{person.name}</option>{/each}</select></label>
@@ -207,12 +227,6 @@
         <label class="field"><span>Added to</span><input type="date" bind:value={filters.added_to} /></label>
       </div>
     </div>
-    <fieldset class="mt-5"><legend class="font-medium">Status (any of these)</legend>
-      <div class="flex flex-wrap gap-x-6">{#each options(relationship) as [code, name] (code)}<label class="tick"><input type="checkbox" value={code} bind:group={filters.status} />{name}</label>{/each}</div>
-    </fieldset>
-    {#if app.tags.length}
-      <div class="mt-4 max-w-xl"><Words label="Tags (all of these)" existing suggestions={tagsInUse()} bind:values={() => app.tags.filter((tag) => filters.tag.includes(tag.id)).map((tag) => tag.name), (names) => (filters.tag = app.tags.filter((tag) => names.includes(tag.name)).map((tag) => tag.id))} /></div>
-    {/if}
     <fieldset class="mt-4"><legend class="font-medium">Also</legend>
       <div class="flex flex-wrap gap-x-6">
         <label class="tick"><input type="checkbox" bind:checked={filters.ma} />M&A experience in a job</label>
@@ -220,6 +234,7 @@
         <label class="tick"><input type="checkbox" bind:checked={filters.hide_archived} />Hide archived</label>
       </div>
     </fieldset>
+    </details>
     <button type="button" class="btn-quiet mt-4" disabled={!used} onclick={() => (filters = { ...blank(), q: filters.q, scope: filters.scope, group: filters.group, sort: filters.sort })}>Clear filters</button>
   </section>
 {/if}
@@ -260,7 +275,7 @@
         {#if choosing}<label class="relative z-1 -my-1 grid size-11 flex-none cursor-pointer place-items-center"><input type="checkbox" aria-label="Select {row.display_name}" value={row.id} disabled={all} checked={all || picked.includes(row.id)} onchange={(event) => (picked = event.currentTarget.checked ? [...picked, row.id] : picked.filter((id) => id !== row.id))} /></label>{/if}
         <div class="grid min-w-0 flex-1 gap-x-6 gap-y-1 md:grid-cols-[1fr_13rem_9rem]">
         <div class="min-w-0">
-          <a href="#/candidate/{row.id}" class="font-medium after:absolute after:inset-0 hover:underline">{row.display_name}</a>
+          <a href="#/candidate/{row.id}" class="font-medium after:absolute after:inset-0 hover:underline">{row.display_name}</a> <OnSlates name={row.display_name} slates={row.slates} />
           <p class="wrap-anywhere">{job(row) || 'No current job'}</p>
           {#if row.location}<p class="hint">{row.location}</p>{/if}
           {#each row.evidence as quote, index (index)}

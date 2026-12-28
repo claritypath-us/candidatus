@@ -148,7 +148,7 @@ def test_sharing_for_viewing_and_for_editing(ann, ben, join, add, find):
 
     share(ann, person, "edit")
     assert ben.patch(path, json={"suffix": "Jr"}).json()["suffix"] == "Jr"
-    assert ben.post(f"{path}/notes", json={"content": "Spoke to her"}).status_code == 204
+    assert ben.post(f"{path}/notes", json={"content": "Spoke to her"}).status_code == 201
     # Sharing does not raise anyone's role, and ownership stays with the owner.
     assert join("read_only").patch(path, json={"suffix": "Sr"}).status_code == 403
     assert ben.put(f"{path}/sharing", json={"sharing": "private"}).status_code == 403

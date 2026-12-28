@@ -27,7 +27,7 @@ from candidatus.models import (
     Position,
 )
 from candidatus.schemas import CandidateUpdate, EducationIn, PositionIn
-from candidatus.services import audit, candidates
+from candidatus.services import audit, candidates, slates
 from candidatus.services.index import reindex
 from candidatus.text import normalize
 
@@ -104,6 +104,7 @@ def merge(db: Session, actor: Actor, kept_id: UUID, merged_id: UUID, take: set[s
         "filled": _fill_entries(kept.positions, other.positions)
         | _fill_entries(kept.education, other.education),
         "moved": {name: _move(db, name, merged_id, kept_id) for name in _MOVES},
+        "slates": slates.merge(db, kept_id, merged_id),
     }
     other.merged_into_id = kept_id
     kept.updated_at = datetime.now(UTC)
@@ -256,6 +257,8 @@ def undo(db: Session, actor: Actor, merge_id: UUID) -> UUID:
             .where(column.class_.id.in_([UUID(one) for one in ids]), column == kept_id)
             .values({column: merged_id})
         )
+    if "slates" in record:  # Merges from before there were slates have none.
+        slates.separate(db, kept_id, merged_id, record["slates"])
     changed = _without(kept, record)
     if changed.model_fields_set:
         candidates.change(db, merger, kept_id, changed)
